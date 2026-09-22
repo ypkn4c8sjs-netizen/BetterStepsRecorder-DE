@@ -225,6 +225,12 @@ const ANSWERS = {
   // Waits, as the real one does, until a click comes or it is cancelled.
   rerecordStep: () => new Promise((resolve) => { RERECORD_WAIT = resolve; }),
   discardRecording: () => { DISCARDS++; return { ok: true }; },
+  replaceImage: (id, from) => {
+    const s = SESSION.steps.find((x) => x.id === id);
+    return { ok: true, notice: 'Picture replaced.',
+             step: Object.assign({}, s, { screenshot: 'steps/replaced-1.png',
+                                          editedAt: '2026-02-02T00:00:00.000Z', from: from }) };
+  },
   cancelRerecord: () => {
     CANCELS++;
     if (RERECORD_WAIT) RERECORD_WAIT({ ok: false, cancelled: true });
@@ -852,6 +858,50 @@ app.whenReady().then(async () => {
   check('and the picture returns to its old width',
         Math.abs(folded.back.wide - folded.wideBefore) <= 2,
         `${folded.wideBefore}px -> ${folded.back.wide}px`);
+
+  console.log("\nreplacing a step's picture:");
+  const rp = await win.webContents.executeJavaScript(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const menu = async (id) => {
+      const row = document.querySelector('#step-list li[data-id="' + id + '"]');
+      const box = row.getBoundingClientRect();
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true,
+        clientX: Math.round(box.left + 20), clientY: Math.round(box.top + 8) }));
+      await sleep(80);
+      const items = [...document.querySelectorAll('#context button')]
+        .map((b) => ({ label: b.textContent, off: b.disabled }));
+      closeContext();
+      await sleep(30);
+      return items;
+    };
+    const onStep = await menu('s1');
+    const onNote = await menu('n1');
+
+    const i = steps.findIndex((s) => s.id === 's1');
+    const original = steps[i];
+    await replacePicture('s1', 'clipboard');
+    await sleep(200);
+    const now = steps.find((s) => s.id === 's1');
+    const said = document.getElementById('notice').hidden ? ''
+      : document.getElementById('notice-text').textContent;
+    const actions = [...document.querySelectorAll('#notice-actions button')].map((b) => b.textContent);
+    // Put the fixture back for the checks after this one.
+    steps[i] = original;
+    renderList();
+    document.getElementById('notice').hidden = true;
+    return { onStep, onNote, shot: now.screenshot, said, actions };
+  })()`);
+
+  const item = (list, label) => list.find((x) => x.label.startsWith(label));
+  check('a step with a picture offers Replace picture from a file',
+        Boolean(item(rp.onStep, 'Replace picture from a file')) && !item(rp.onStep, 'Replace picture from a file').off);
+  check('and from the clipboard',
+        Boolean(item(rp.onStep, 'Replace picture from the clipboard')) && !item(rp.onStep, 'Replace picture from the clipboard').off);
+  check('a note, with no picture, cannot have one replaced',
+        !item(rp.onNote, 'Replace picture from a file') || item(rp.onNote, 'Replace picture from a file').off);
+  check('replacing it puts the new picture on the step', rp.shot === 'steps/replaced-1.png', rp.shot);
+  check('and says so, with Undo', /Picture replaced/.test(rp.said) && rp.actions.includes('Undo'),
+        rp.said + ' / ' + rp.actions.join(' | '));
 
   console.log('\ndrawing a text box:');
   const tb = await win.webContents.executeJavaScript(`(async () => {

@@ -740,7 +740,16 @@
   function legendFor(steps, meanings = {}) {
     const used = new Set();
     for (const step of steps || []) {
+      // Burned-in highlights, which only older recordings have.
       for (const id of step.highlights || []) used.add(id);
+      // And the ones drawn now, which are marks. The legend read only the field
+      // above, which the highlighter stopped setting when highlights became
+      // marks - so a guide full of highlights printed no key at all. A mark's
+      // colour counts only if it is a HIGHLIGHT: a blue box is not a blue
+      // highlight, though both are called blue.
+      for (const m of step.marks || []) {
+        if (m && m.tool === 'highlight' && m.colour) used.add(m.colour);
+      }
     }
 
     return HIGHLIGHTS

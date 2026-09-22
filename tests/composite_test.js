@@ -351,6 +351,29 @@ app.whenReady().then(async () => {
     check(`and leaves the rest (${unwashed})`, isGrey(unwashed));
   }
 
+  console.log('\nan export folder gets the marks drawn into its copies:');
+  {
+    const BLUE = [47, 111, 237];        // annotate's 'blue'
+    const isBlue = ([r, g, b]) => Math.abs(r - BLUE[0]) < 60
+                               && Math.abs(g - BLUE[1]) < 60
+                               && Math.abs(b - BLUE[2]) < 70;
+    const out = path.join(dir, 'export-images');
+    fs.mkdirSync(out, { recursive: true });
+    fs.copyFileSync(shot, path.join(out, 'shot.png'));
+    // A picture the export did NOT copy - as a left-out step's would be.
+    const other = path.join(dir, 'left-out.png');
+    fs.writeFileSync(other, solidPng(800, 600, GREY));
+    const box = (id) => ({ id, tool: 'box', colour: 'blue', rect: { x: 20, y: 20, w: 40, h: 40 } });
+    const r = await composite.burnCopies([{ file: shot, marks: [box('b')] },
+                                          { file: other, marks: [box('c')] }], out, {});
+    const [edge] = await pixels(fs.readFileSync(path.join(out, 'shot.png')), [[160, 300]]);
+    check(`the copy in the export folder now carries the mark (${edge})`, isBlue(edge));
+    check('only pictures already in the folder are written',
+          !fs.existsSync(path.join(out, 'left-out.png')) && r.burned === 1);
+    const [orig] = await pixels(fs.readFileSync(shot), [[160, 300]]);
+    check(`and the recording's own screenshot is left alone (${orig})`, isGrey(orig));
+  }
+
   if (reader) reader.destroy();
   composite.dispose();
   fs.rmSync(dir, { recursive: true, force: true });

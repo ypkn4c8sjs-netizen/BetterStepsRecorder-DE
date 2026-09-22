@@ -21,6 +21,8 @@
  *   patchStep    <-> patchStep      fields on steps: wording, left out, a
  *                                   dismissed suggestion - symmetric
  *   reorder      <-> reorder        a step dragged to a new place
+ *   restep       <-> restep         a whole step swapped: a re-record, or a
+ *                                   picture replaced from a file or clipboard
  *
  * And inserting a note or a section heading is recorded as the removeSteps that
  * takes it out again, so its opposite is the restoreSteps a deletion already
@@ -207,6 +209,24 @@ function applyEntry(session, entry) {
       return { ok: true,
                inverse: { type: 'marker', id: entry.id, at: now.at,
                           hidden: now.hidden, angle: now.angle } };
+    }
+
+    // ---- a whole step swapped: re-recorded, or its picture replaced --------
+    case 'restep': {
+      const cur = session.steps.find((s) => s.id === entry.id);
+      if (!cur) return { ok: false, error: 'That step is no longer here.' };
+
+      // A copy of the picture on screen now, taken before anything moves, so
+      // the opposite entry can put it back.
+      const curToken = cur.screenshot ? session.stash(cur.screenshot) : null;
+      if (entry.token && entry.step && entry.step.screenshot
+          && !session.restore(entry.token, entry.step.screenshot)) {
+        if (curToken) session.discard(curToken);
+        return { ok: false, error: 'The earlier picture is no longer available.' };
+      }
+      session.setStep(entry.id, entry.step);
+      return { ok: true,
+               inverse: { type: 'restep', id: entry.id, step: cur, token: curToken } };
     }
 
     default:

@@ -274,6 +274,15 @@ class Session {
     if (i === -1) return null;
 
     const old = this.steps[i];
+    // What a person added to the step survives a fresh capture of it. Before,
+    // only the wording did: the marks, and being left out of the guide, went
+    // with the old picture. Marks are percentages of the picture, so on a fresh
+    // capture of the same window they land where they were.
+    //
+    // Blur and crop cannot come across: both were done to the old picture's
+    // pixels. The caller is told, so it can say so.
+    const marks = Array.isArray(old.marks) && old.marks.length
+      ? old.marks.map((m) => ({ ...m })) : null;
     const merged = {
       ...fresh,
       id: old.id,                 // keep identity so selection and links survive
@@ -283,9 +292,13 @@ class Session {
       text: old.textEdited ? old.text : fresh.text,
       textEdited: old.textEdited || false,
       rerecordedAt: new Date().toISOString(),
+      ...(old.excluded ? { excluded: true } : {}),
+      ...(marks ? { marks, annotated: true } : {}),
     };
+    delete merged.replaces;
 
     this.steps[i] = merged;
+    this.noteShot(merged.screenshot);
     this.flush();
 
     // Drop the superseded screenshot once the new one is safely referenced -
@@ -299,7 +312,89 @@ class Session {
       const doomed = safeJoin(this.dir, old.screenshot);
       if (doomed) try { fs.unlinkSync(doomed); } catch { /* already gone */ }
     }
-    return { index: i, step: merged };
+    return { index: i, step: merged,
+             kept: { marks: marks ? marks.length : 0 },
+             lost: { blur: old.redacted === true, crop: old.cropped === true } };
+  }
+
+  /**
+   * Puts a whole step back as it was, picture reference and all.
+   *
+   * What undoing a re-record or a replaced picture is made of. The picture the
+   * step is leaving is removed from the steps folder once nothing points at
+   * it - the caller has already stashed a copy for redo - so a folder never
+   * fills with pictures no step uses.
+   */
+  setStep(id, step) {
+    const i = this.steps.findIndex((s) => s.id === id);
+    if (i === -1 || !step) return null;
+    const old = this.steps[i];
+    this.steps[i] = { ...step, id: old.id };
+    this.noteShot(this.steps[i].screenshot);
+    this.flush();
+    if (old.screenshot && old.screenshot !== this.steps[i].screenshot
+        && this.usesOf(old.screenshot) === 0) {
+      const doomed = safeJoin(this.dir, old.screenshot);
+      if (doomed) try { fs.unlinkSync(doomed); } catch { /* already gone */ }
+    }
+    return this.steps[i];
+  }
+
+  /**
+   * Gives a step a different picture: a file somebody chose, or whatever is on
+   * the clipboard.
+   *
+   * For a screenshot that has gone out of date when re-recording is not an
+   * option - the program is on another machine, or the picture came from a
+   * colleague. Re-record needs the real window; this needs only a picture.
+   *
+   * The new picture is not the capture the click was recorded against, so the
+   * capture frame goes and the click marker is hidden: showing it would put a
+   * red ring on whatever happens to be at that spot now. Marks are kept, being
+   * percentages; blur and crop go, being edits to the old pixels.
+   *
+   * Returns what the caller needs to record an undo: the step as it was, and a
+   * stashed copy of its old picture.
+   */
+  replacePicture(id, data, { ext = '.png', size = null } = {}) {
+    const i = this.steps.findIndex((s) => s.id === id);
+    if (i === -1 || !data || !data.length) return null;
+    const old = this.steps[i];
+    const before = JSON.parse(JSON.stringify(old));
+    const token = old.screenshot ? this.stash(old.screenshot) : null;
+
+    // Named apart from the engine's numbered files, as photographs are, so the
+    // numbering of the next capture can never land on it.
+    const relative = `steps/replaced-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+                   + (ext === '.jpg' ? '.jpg' : '.png');
+    const to = safeJoin(this.dir, relative);
+    try {
+      if (!to) throw new Error('bad path');
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, data);
+    } catch {
+      if (token) this.discard(token);
+      return null;
+    }
+
+    const marks = Array.isArray(old.marks) && old.marks.length ? old.marks : null;
+    const now = new Date().toISOString();
+    const next = { ...old, screenshot: relative, editedAt: now, replacedAt: now,
+                   annotated: Boolean(marks) };
+    for (const k of ['frame', 'markerAt', 'markerAngle', 'redacted', 'cropped', 'highlights', 'size']) {
+      delete next[k];
+    }
+    if (size && size.width > 0 && size.height > 0) next.size = { w: size.width, h: size.height };
+    // Only when there was a marker to hide, so "show the marker" on the menu
+    // is not offered for a step that never had one.
+    const hadMarker = Boolean(old.point || old.markerAt) && old.markerHidden !== true;
+    if (hadMarker) next.markerHidden = true;
+
+    const step = this.setStep(id, next);
+    return { index: i, step, before, token,
+             kept: { marks: marks ? marks.length : 0 },
+             lost: { blur: old.redacted === true, crop: old.cropped === true },
+             markerHidden: hadMarker };
   }
 
   /**

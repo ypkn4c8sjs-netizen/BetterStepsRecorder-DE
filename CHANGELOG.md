@@ -3,6 +3,21 @@
 Notable changes, newest first. The reasoning behind each decision lives in
 [docs/ENGINEERING.md](docs/ENGINEERING.md); this is the short version.
 
+## Unreleased
+
+- **Replace a step's picture** from a file or the clipboard (right-click the
+  step). For when a screenshot is out of date and the program is not there to
+  re-record. Marks are kept; the click marker is hidden, since the new picture
+  may not match where the click was. Undo puts the old picture back.
+- **Re-recording a step keeps what you added to it**: its marks, and being left
+  out of the guide. It can be undone now, and it tells you when a blur or crop
+  on the old picture needs doing again.
+- Fixed: **the highlight key at the front of an export was never printed** for
+  highlights drawn with the Highlight tool.
+- Fixed: **Markdown exports, and text templates, had none of the marks**:
+  arrows, boxes, text and the click marker are drawn into their pictures now,
+  as in Word and the web export.
+
 ## 0.2.4
 
 ### Finishing a recording

@@ -636,6 +636,21 @@ console.log('\nevery way in behaves the same:');
         && !/session:discard[\s\S]{0,1500}(rmSync|unlinkSync|rmdirSync)/.test(main));
 }
 
+console.log('\nno export hands over pictures without their marks; swapping a picture can be undone:');
+{
+  // The pieces are tested on their own (composite_test draws the pixels,
+  // history_test undoes a restep). These pin that main actually wires them in,
+  // which neither of those can see.
+  check('Markdown exports draw the marks into their pictures',
+        /format === 'md'[\s\S]{0,600}await burnMarksInto\(/.test(main));
+  check('and so do text templates',
+        /templating\.copyImages\([^\n]*\n\s*await burnMarksInto\(/.test(main));
+  check('a re-record is recorded for undo',
+        /session\.replaceStep\(step\.replaces, step\);[\s\S]{0,200}pushUndo\(\{ type: 'restep'/.test(main));
+  check('and so is a replaced picture',
+        /session\.replacePicture\([\s\S]{0,300}pushUndo\(\{ type: 'restep'/.test(main));
+}
+
 console.log('\nheadings are not counted as steps:');
 {
   // The count a reader is given has to be the number of things to do. Before

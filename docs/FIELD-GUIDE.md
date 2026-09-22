@@ -1253,6 +1253,22 @@ them for its name:
   colour the finished label will be
 - **Blur** — the privacy one, described below
 
+### When a screenshot goes out of date
+
+Right-click a step for two ways to refresh its picture:
+
+- **Re-record this step** captures it again from the real program. Your
+  wording, your marks, and whether it is left out of the guide all stay.
+- **Replace picture from a file** or **from the clipboard** takes any picture:
+  handy when the program is on another machine, or a colleague sent you a
+  screenshot. Copy one with Windows+Shift+S, then choose the clipboard option.
+
+Either way the bar says what came across. Marks stay where they were, so check
+they still line up. A **blur** or **crop** was done to the old picture, so it
+has to be done again on the new one; the bar reminds you. After replacing a
+picture the red click marker is hidden, since the new picture may not show the
+click in the same place. **Undo** puts the old picture back.
+
 ### Text on a screenshot
 
 The **Text** tool does two things. **Click** to place a short one-line label.

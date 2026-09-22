@@ -210,4 +210,28 @@ async function markAll(items, { images = null, markerOpts = {}, colour = '#e5484
   return { images: out, marked, failed, shared };
 }
 
-module.exports = { markAll, mimeFor, dispose };
+/**
+ * Draws marks and click markers into the copies an export has already written.
+ *
+ * For the exports that hand over picture files rather than embedding them -
+ * Markdown and the text templates. They copied the raw screenshots, so every
+ * arrow, box, text box and click marker was missing from them while Word and
+ * the web export had all of it.
+ *
+ * Only over a file that is already in `targetDir`, named as the export named
+ * it: this never adds a picture the export did not carry, so a step left out
+ * of the guide cannot come back through here.
+ */
+async function burnCopies(items, targetDir, opts = {}) {
+  const r = await markAll(items, opts);
+  let burned = 0;
+  for (const [file, img] of r.images) {
+    const to = path.join(targetDir, path.basename(file));
+    if (!fs.existsSync(to)) continue;
+    fs.writeFileSync(to, img.data);
+    burned++;
+  }
+  return { burned, failed: r.failed || 0 };
+}
+
+module.exports = { markAll, burnCopies, mimeFor, dispose };

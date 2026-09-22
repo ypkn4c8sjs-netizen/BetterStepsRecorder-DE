@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, globalShortcut, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, globalShortcut, screen,
+        clipboard, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -214,10 +215,19 @@ function wireSidecar() {
     if (!session) return;
 
     if (step.replaces) {
+      // Undoable now. Re-recording deleted the old picture and could not be
+      // taken back, so re-recording the wrong step lost that step's screenshot
+      // and everything drawn on it.
+      const old = session.steps.find((s) => s.id === step.replaces);
+      const before = old ? JSON.parse(JSON.stringify(old)) : null;
+      const token = old && old.screenshot ? session.stash(old.screenshot) : null;
       const swapped = session.replaceStep(step.replaces, step);
       if (swapped) {
-        send('session:replaced', swapped);
+        if (before) pushUndo({ type: 'restep', id: before.id, step: before, token });
+        send('session:replaced', { ...swapped, notice: replacedNotice('Step re-recorded.', swapped) });
         send('session:saved', { dir: session.dir, count: session.steps.length });
+      } else if (token) {
+        session.discard(token);
       }
       return;
     }
@@ -1419,6 +1429,16 @@ function shotFiles(s) {
  * the place the guide beside it does. A step whose click landed outside the
  * captured frame has no position and is skipped, exactly as it is in HTML.
  */
+/** Burns the marks into the pictures an export just copied beside itself. */
+async function burnMarksInto(targetDir) {
+  const r = await composite.burnCopies(markableShots(session), targetDir, {
+    markerOpts: markerOptions(),
+    onError: (file, err) => log.warn(`could not mark ${path.basename(file)}: ${err.message}`),
+  });
+  if (r.failed) log.warn(`${r.failed} screenshot(s) went into the export unmarked`);
+  return r.burned;
+}
+
 function markableShots(s) {
   const out = [];
   for (const step of exportable(s)) {
@@ -1584,6 +1604,9 @@ async function runExport({ format, title }) {
     } else if (format === 'md') {
       const imageDir = `${path.basename(out, '.md')}-images`;
       const copied = copyImages(session, path.join(path.dirname(out), imageDir));
+      // With the marks, as Word and the web export have always had them.
+      const burned = await burnMarksInto(path.join(path.dirname(out), imageDir));
+      log.info(`markdown export drew marks into ${burned} images`);
       fs.writeFileSync(out, buildMarkdown(session, {
         title: safeTitle, imageDir, brand, voice: voiceFor(session),
       }), 'utf8');
@@ -1790,6 +1813,7 @@ async function runExport({ format, title }) {
       });
 
       const copied = templating.copyImages(session, path.join(path.dirname(out), imageDir));
+      await burnMarksInto(path.join(path.dirname(out), imageDir));
       fs.writeFileSync(out, text, 'utf8');
       log.info(`template export: ${report.filled.length} hooks filled, `
                + `${report.unknown.length} unrecognised, ${copied} images`);
@@ -1940,6 +1964,72 @@ ipcMain.handle('step:rerecord', async (_e, { id }) => {
 ipcMain.handle('step:rerecordCancel', () => {
   if (cancelRerecord) cancelRerecord();
   return { ok: true };
+});
+
+/**
+ * What a re-record or a replaced picture kept and could not keep, in words.
+ *
+ * Marks come across as percentages and may not line up on a different
+ * picture; blur and crop were edits to the old pixels and are gone. Said,
+ * because a blur quietly missing from a guide is a privacy problem.
+ */
+function replacedNotice(what, { kept = {}, lost = {}, markerHidden = false } = {}) {
+  const parts = [what];
+  if (kept.marks) {
+    parts.push(`${kept.marks === 1 ? 'Its mark was' : `Its ${kept.marks} marks were`} kept: `
+               + `check ${kept.marks === 1 ? 'it lines' : 'they line'} up with the new picture.`);
+  }
+  if (markerHidden) {
+    parts.push('The click marker is hidden, since the new picture may not match where the click was.');
+  }
+  if (lost.blur) parts.push('The old picture was blurred and the new one is not: blur it again before exporting.');
+  if (lost.crop) parts.push('The old picture was cropped; the new one is whole.');
+  return parts.join(' ');
+}
+
+/**
+ * Replaces a step's picture with a file or with what is on the clipboard.
+ *
+ * The window says which step and which source, and nothing else: the file is
+ * chosen here, in a dialog, so the window cannot name a path on the disk.
+ */
+ipcMain.handle('step:replaceImage', async (_e, { id, from } = {}) => {
+  if (!session) return { ok: false, error: 'No recording is open.' };
+  if (recordingSince) return { ok: false, error: 'Stop the recording first.' };
+  const step = session.steps.find((s) => s.id === id);
+  if (!step || !step.screenshot) {
+    return { ok: false, error: 'Only a step with a picture can have its picture replaced.' };
+  }
+
+  let img;
+  if (from === 'clipboard') {
+    img = clipboard.readImage();
+    if (!img || img.isEmpty()) {
+      return { ok: false, error: 'There is no picture on the clipboard. Copy one first, '
+                               + 'for example with Windows+Shift+S.' };
+    }
+  } else {
+    const pick = await dialog.showOpenDialog(win, {
+      title: 'Replace the picture',
+      properties: ['openFile'],
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp'] }],
+    });
+    if (pick.canceled || !pick.filePaths.length) return { ok: false, cancelled: true };
+    img = nativeImage.createFromPath(pick.filePaths[0]);
+    if (!img || img.isEmpty()) {
+      return { ok: false, error: 'That file is not a picture Steps Recorder can read.' };
+    }
+  }
+
+  // Stored in the recording's own format, as a capture would have been.
+  const jpeg = settings.values.imageFormat === 'jpeg';
+  const data = jpeg ? img.toJPEG(settings.values.imageQuality || 85) : img.toPNG();
+  const r = session.replacePicture(id, data, { ext: jpeg ? '.jpg' : '.png', size: img.getSize() });
+  if (!r) return { ok: false, error: 'The new picture could not be saved.' };
+
+  pushUndo({ type: 'restep', id, step: r.before, token: r.token });
+  log.info(`replaced the picture of step ${id} from ${from === 'clipboard' ? 'the clipboard' : 'a file'}`);
+  return { ok: true, step: r.step, notice: replacedNotice('Picture replaced.', r) };
 });
 
 /**

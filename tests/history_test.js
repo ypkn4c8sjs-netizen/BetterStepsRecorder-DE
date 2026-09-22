@@ -24,6 +24,19 @@ function fakeSession(steps = []) {
 
     insertAt(i, step) { this.steps.splice(i, 0, { ...step }); },
 
+    // As the real one: the picture the step leaves goes, once nothing uses it.
+    setStep(id, step) {
+      const i = this.steps.findIndex((s) => s.id === id);
+      if (i === -1) return null;
+      const old = this.steps[i];
+      this.steps[i] = { ...step };
+      if (old.screenshot && old.screenshot !== step.screenshot
+          && !this.steps.some((s) => s.screenshot === old.screenshot)) {
+        delete this.files[old.screenshot];
+      }
+      return this.steps[i];
+    },
+
     removeStep(id) {
       const i = this.steps.findIndex((s) => s.id === id);
       if (i === -1) return null;
@@ -449,6 +462,39 @@ console.log('\nwhat a person calls one change is one undo:');
   const top = h3.past[h3.past.length - 1];
   check('a change never joins an entry that has been undone',
         top && top.changes.length === 1 && top.changes[0].id === 'g');
+}
+
+console.log('\nre-recording or replacing a picture can be undone:');
+{
+  const s = fakeSession([{ id: 'a', text: 'Old', screenshot: 'steps/1.png',
+                           marks: [{ id: 'm' }], redacted: true }]);
+  s.files['steps/1.png'] = 'old pixels';
+  // What main does: keep a copy of the old picture, then put the new step in.
+  const token = s.stash('steps/1.png');
+  const before = { ...s.steps[0] };
+  s.files['steps/2.png'] = 'new pixels';
+  s.setStep('a', { id: 'a', text: 'New', screenshot: 'steps/2.png' });
+
+  const h = new History();
+  h.push({ type: 'restep', id: 'a', step: before, token });
+  const u = h.undo(s);
+  check('undo puts the step back as it was', u.ok && s.steps[0].text === 'Old'
+        && s.steps[0].screenshot === 'steps/1.png' && s.steps[0].redacted === true);
+  check('with its old picture', s.files['steps/1.png'] === 'old pixels');
+  check('and its marks', Array.isArray(s.steps[0].marks) && s.steps[0].marks.length === 1);
+  check('and the picture being undone no longer sits in the folder', s.files['steps/2.png'] === undefined);
+
+  const r = h.redo(s);
+  check('redo brings the new picture back', r.ok && s.steps[0].screenshot === 'steps/2.png'
+        && s.files['steps/2.png'] === 'new pixels');
+  check('and it can be undone again', h.undo(s).ok && s.steps[0].text === 'Old');
+
+  const gone = fakeSession([{ id: 'b', text: 'Now', screenshot: 'steps/9.png' }]);
+  gone.files['steps/9.png'] = 'now';
+  const miss = applyEntry(gone, { type: 'restep', id: 'b', token: 'no-such-token',
+                                  step: { id: 'b', text: 'Then', screenshot: 'steps/8.png' } });
+  check('an undo whose old picture is gone says so', !miss.ok && /no longer available/.test(miss.error));
+  check('and changes nothing', gone.steps[0].text === 'Now' && gone.files['steps/9.png'] === 'now');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -352,6 +352,20 @@ console.log('\nfree colours cannot write markup:');
   check('or less than see-through', a.cardOf({ card: { opacity: -3 } }).opacity === 0);
 }
 
+console.log('\nthe highlight key lists highlights drawn with the tool:');
+{
+  const steps = [{ marks: [
+    { id: 'h', tool: 'highlight', colour: 'green', rect: { x: 1, y: 1, w: 5, h: 5 } },
+    { id: 'b', tool: 'box', colour: 'blue', rect: { x: 1, y: 1, w: 5, h: 5 } },
+  ] }];
+  const key = a.legendFor(steps, { green: 'Fields you type into' });
+  check('a green highlight drawn as a mark is in the key, with its meaning',
+        key.some((k) => k.id === 'green' && k.meaning === 'Fields you type into'));
+  check('a blue box is not mistaken for a blue highlight', !key.some((k) => k.id === 'blue'));
+  check('burned-in highlights from older recordings still count',
+        a.legendFor([{ highlights: ['pink'] }]).some((k) => k.id === 'pink'));
+}
+
 console.log('\nthe size a mark is measured against:');
   check('a screenshot uses its captured frame',
         a.sizeOf({ frame: { x: 0, y: 0, w: 1920, h: 1080 } }).w === 1920);

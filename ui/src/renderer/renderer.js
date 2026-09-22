@@ -1439,11 +1439,28 @@ el.armingCancel.addEventListener('click', () => {
   window.bsr.cancelRerecord();
 });
 
-window.bsr.onReplaced(({ index, step }) => {
+window.bsr.onReplaced(({ index, step, notice }) => {
   steps[index] = step;
   renderList();
   if (selectedId === step.id) select(step.id);
+  // What came across and what did not, with the way back.
+  if (notice) showNotice(notice, { actions: [{ label: 'Undo', run: () => undoOnce() }] });
 });
+
+/**
+ * Gives a step a new picture, from a file or the clipboard. For a screenshot
+ * that has gone out of date when the program is not here to re-record.
+ */
+async function replacePicture(id, from) {
+  const r = await window.bsr.replaceImage(id, from);
+  if (!r || r.cancelled) return;
+  if (!r.ok) { showNotice(r.error || 'The picture could not be replaced.'); return; }
+  const i = steps.findIndex((s) => s.id === id);
+  if (i !== -1 && r.step) steps[i] = r.step;
+  renderList();
+  await select(id);
+  showNotice(r.notice || 'Picture replaced.', { actions: [{ label: 'Undo', run: () => undoOnce() }] });
+}
 
 
 
@@ -2449,6 +2466,13 @@ el.list.addEventListener('contextmenu', (e) => {
       // headings, notes and photographs without naming any of them.
       enabled: BsrSections.isStep(step) && Boolean(step.window),
       run: () => { select(id); rerecordSelected(); } },
+    // For when the program is not here to re-record: any picture will do.
+    { label: 'Replace picture from a file\u2026',
+      enabled: Boolean(step.screenshot),
+      run: () => replacePicture(id, 'file') },
+    { label: 'Replace picture from the clipboard',
+      enabled: Boolean(step.screenshot),
+      run: () => replacePicture(id, 'clipboard') },
     null,
     { label: step.excluded ? 'Include in the guide' : 'Leave out of the guide',
       run: () => setExcluded([...marked], !step.excluded) },

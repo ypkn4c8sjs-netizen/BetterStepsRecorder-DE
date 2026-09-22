@@ -228,6 +228,44 @@ Proven in pixels rather than in structure: a blue box burned into a real image,
 its edge drawn, its middle untouched, the rest of the picture untouched, and the
 click marker still over it.
 
+### D-93 - A step's picture can be replaced, and neither that nor re-recording loses work
+`(this change)` - [ui/src/main/session.js](../ui/src/main/session.js),
+[ui/src/main/history.js](../ui/src/main/history.js),
+[ui/src/main/main.js](../ui/src/main/main.js),
+[ui/src/main/composite.js](../ui/src/main/composite.js)
+
+The first of tier 3, after a pass over the editing tools against what
+comparable SOP tools offer. Three defects the code inventory found, then the
+feature it pointed at.
+
+**The highlight key was never printed.** `legendFor` counted
+`step.highlights`, which only the old burned-in highlighter set. Highlights
+became marks, so with the legend on, a guide full of highlights printed
+no key. It now counts highlight marks too, and only highlight marks: a blue
+box is not a blue highlight, though both are called blue.
+
+**Markdown and text-template exports had no mark-up.** They copied the raw
+screenshots. `composite.burnCopies` draws the marks and click markers into the
+copies the export has already written, and only into those, so a picture the
+export did not carry (a left-out step's) can never be added by it.
+
+**Re-record lost work and could not be undone.** `replaceStep` kept only the
+wording; the marks and being left out of the guide went with the old picture,
+which was deleted. It now keeps both, and re-recording is undoable through a
+new history entry, `restep <-> restep`, that swaps a whole step: the step as it
+was plus a stashed copy of its picture. `setStep` removes the picture a step
+leaves once nothing uses it, the stash holding the copy. Blur and crop cannot
+come across (edits to the old pixels), so the notice says so; a blur quietly
+missing is a privacy problem.
+
+**Replace picture**, from a file or the clipboard, on the step's menu, for a
+screenshot gone stale when the program is not here to re-record. The new
+picture is not what the click was recorded against, so the capture frame goes
+and the click marker is hidden rather than drawn on whatever is at that spot
+now. Marks stay. Named `replaced-...`, apart from the engine's numbering, as
+photographs are. The file is chosen in main's dialog, so the window cannot name
+a path. Undo is the same `restep` entry.
+
 ### D-92 - Text boxes: drawn, wrapped, on a card, any colour
 `(this change)` - [ui/src/renderer/annotate.js](../ui/src/renderer/annotate.js),
 [ui/src/renderer/renderer.js](../ui/src/renderer/renderer.js),

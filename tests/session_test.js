@@ -656,5 +656,62 @@ console.log('\nthe screenshot mark cannot be lowered by a delete:');
   fs.rmSync(bench, { recursive: true, force: true });
 }
 
+console.log('\nre-recording keeps what was added to a step:');
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bsr-restep-'));
+  const r = new Session(d);
+  fs.mkdirSync(path.join(d, 'steps'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'steps', '0001.png'), 'old');
+  fs.writeFileSync(path.join(d, 'steps', '0002.png'), 'new');
+  r.addStep({ id: 'a', action: 'leftClick', text: 'Click Save', screenshot: 'steps/0001.png',
+              excluded: true, redacted: true, annotated: true,
+              marks: [{ id: 'm', tool: 'box', colour: 'red', rect: { x: 1, y: 1, w: 5, h: 5 } }] });
+  const out = r.replaceStep('a', { id: 'z', action: 'leftClick', text: 'Click Save',
+                                   screenshot: 'steps/0002.png', replaces: 'a' });
+  const now = r.steps[0];
+  check('it is still left out of the guide', now.excluded === true);
+  check('it keeps its marks', Array.isArray(now.marks) && now.marks.length === 1);
+  check('it does not claim to be blurred, since the new picture is not', now.redacted !== true);
+  check('and the caller is told the blur did not come across',
+        out.lost.blur === true && out.kept.marks === 1);
+  fs.rmSync(d, { recursive: true, force: true });
+}
+
+console.log("\nreplacing a step's picture:");
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bsr-replace-'));
+  const p = new Session(d);
+  fs.mkdirSync(path.join(d, 'steps'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'steps', '0001.png'), 'old');
+  p.addStep({ id: 'a', action: 'leftClick', text: 'Click', screenshot: 'steps/0001.png',
+              frame: { x: 0, y: 0, w: 800, h: 600 }, point: { x: 5, y: 5 }, cropped: true,
+              marks: [{ id: 'm', tool: 'box', colour: 'red', rect: { x: 1, y: 1, w: 5, h: 5 } }] });
+  const res = p.replacePicture('a', Buffer.from('fresh'), { ext: '.png', size: { width: 320, height: 200 } });
+  const st = p.steps[0];
+  check('the new picture is written into the recording',
+        Boolean(res) && fs.readFileSync(path.join(d, st.screenshot), 'utf8') === 'fresh');
+  check('under a name the capture engine never uses', /^steps\/replaced-.*\.png$/.test(st.screenshot));
+  check("its size is the new picture's", st.size && st.size.w === 320 && st.size.h === 200);
+  check('the capture frame goes with the old picture', st.frame === undefined && st.cropped === undefined);
+  check('the click marker is hidden, since the new picture may not match the click',
+        st.markerHidden === true && res.markerHidden === true);
+  check('marks are kept', Array.isArray(st.marks) && st.marks.length === 1);
+  check('the old picture leaves the steps folder', !fs.existsSync(path.join(d, 'steps', '0001.png')));
+  check('but a copy is held for undo', Boolean(res.token) && fs.existsSync(path.join(d, '.trash', res.token)));
+  check('and the step as it was comes back for undo',
+        res.before.screenshot === 'steps/0001.png' && res.before.cropped === true);
+  check('it survives being read back from disk',
+        Session.load(d).steps[0].screenshot === st.screenshot);
+
+  fs.writeFileSync(path.join(d, 'steps', '0005.png'), 'shared');
+  p.addStep({ id: 'b', action: 'leftClick', text: 'x', screenshot: 'steps/0005.png' });
+  p.addStep({ id: 'c', action: 'leftClick', text: 'y', screenshot: 'steps/0005.png' });
+  p.replacePicture('b', Buffer.from('b2'), { ext: '.png', size: { width: 10, height: 10 } });
+  check('a picture another step still uses stays where it is',
+        fs.existsSync(path.join(d, 'steps', '0005.png')));
+  check('nothing is replaced for a step that is not there', p.replacePicture('nope', Buffer.from('x')) === null);
+  fs.rmSync(d, { recursive: true, force: true });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
