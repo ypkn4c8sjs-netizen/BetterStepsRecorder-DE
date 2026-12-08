@@ -5,6 +5,10 @@ Notable changes, newest first. The reasoning behind each decision lives in
 
 ## German Community Edition — V7 (unofficial, 2026-12-08)
 
+German Community Edition V7 developed by **Don Calzone & Rüdiger (ChatGPT)**.
+Don Calzone initiated the project and defined the requirements; Rüdiger assisted
+with implementation, localization and documentation.
+
 Independent modifications to Bunbob41/BetterStepsRecorder, based on upstream
 0.2.4 (commit 95d07b25aff0302afdb4618a574ac990cace619b). These edition revision
 numbers are not upstream releases.
@@ -18,7 +22,7 @@ numbers are not upstream releases.
 - V6: local German Windows desktop speech recognition and editable dictation
   preview, no cloud speech API.
 - V7: portable Windows x64 build target, build batch file, German UI screenshot
-  generator. Interactive German PDF manual is distributed separately.
+  generator. Interactive German PDF manual is included in this repository.
 
 Selected Node tests passed. V6 unpacked Windows build completed; V7 portable
 build, Windows runtime tests and screenshot generator remain to be verified.
