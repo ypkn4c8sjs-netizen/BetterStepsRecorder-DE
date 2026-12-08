@@ -1,44 +1,40 @@
-# Corporate Standard Operating Procedure
+# Standardarbeitsanweisung (SOP)
 
-## DOCUMENT METADATA *(Compliance)*
+## DOKUMENTMETADATEN *(Compliance)*
 
-* **SOP Name:** <!-- PARSER_HOOK: INJECT_TITLE -->
-* **Document ID:** <!-- PARSER_HOOK: INJECT_DOC_ID -->
-* **Version:** 1.0 (Generated)
-* **Effective Date:** <!-- PARSER_HOOK: INJECT_TIMESTAMP -->
-* **System/Application:** <!-- PARSER_HOOK: INJECT_TARGET_APP -->
-
----
-
-## 1. CONTEXT *(The Why & Who)*
-
-### 1.1 Purpose
-
-This standard operating procedure defines the sequence of actions captured
-during the target process execution, to ensure consistency and compliance
-across the organisation.
-
-### 1.2 Scope
-
-* **Includes:** Actions executed within the recorded session.
-* **Excludes:** External hardware operations and manual system overrides that
-  were not captured.
-
-### 1.3 Roles & Responsibilities
-
-* **Primary Performer:** <!-- PARSER_HOOK: INJECT_USER_ID -->
-* **System Environment:** <!-- PARSER_HOOK: INJECT_OS_ENVIRONMENT -->
+* **SOP-Name:** <!-- PARSER_HOOK: INJECT_TITLE -->
+* **Dokument-ID:** <!-- PARSER_HOOK: INJECT_DOC_ID -->
+* **Version:** 1.0 (erstellt)
+* **Gültig ab:** <!-- PARSER_HOOK: INJECT_TIMESTAMP -->
+* **System/Anwendung:** <!-- PARSER_HOOK: INJECT_TARGET_APP -->
 
 ---
 
-## 2. CONTENT *(The Action Steps)*
+## 1. KONTEXT *(Zweck und Beteiligte)*
 
-### 2.1 Prerequisites
+### 1.1 Zweck
 
-Before starting, ensure you have the credentials and environment configuration
-required by the target application.
+Diese Arbeitsanweisung beschreibt die aufgezeichnete Abfolge von Aktionen zur Sicherstellung einheitlicher und regelkonformer Abläufe.
 
-### 2.2 Step-by-Step Instructions
+### 1.2 Geltungsbereich
+
+* **Enthalten:** Aktionen innerhalb der aufgezeichneten Sitzung.
+* **Nicht enthalten:** Nicht aufgezeichnete Hardwareaktionen und manuelle Systemeingriffe.
+
+### 1.3 Rollen und Verantwortlichkeiten
+
+* **Ausführende Person:** <!-- PARSER_HOOK: INJECT_USER_ID -->
+* **Systemumgebung:** <!-- PARSER_HOOK: INJECT_OS_ENVIRONMENT -->
+
+---
+
+## 2. INHALT *(Arbeitsschritte)*
+
+### 2.1 Voraussetzungen
+
+Stelle vor Beginn sicher, dass die erforderlichen Zugangsdaten und Einstellungen vorliegen.
+
+### 2.2 Schritt-für-Schritt-Anleitung
 
 <!-- PARSER_HOOK: START_DYNAMIC_STEPS_LOOP -->
 {{text_block}}
@@ -47,30 +43,29 @@ required by the target application.
 
 <!-- PARSER_HOOK: END_DYNAMIC_STEPS_LOOP -->
 
-### 2.3 System Exceptions
+### 2.3 Systemausnahmen
 
-| Event Detected | Default System Behavior |
+| Erkanntes Ereignis | Standardverhalten |
 | :--- | :--- |
-| `UI_ELEMENT_NOT_FOUND` | Stop and log the fault; do not continue the procedure |
-| `UNEXPECTED_NAV` | Return to the previous screen and repeat the step |
+| `UI_ELEMENT_NOT_FOUND` | Anhalten und Fehler protokollieren; Vorgang nicht fortsetzen |
+| `UNEXPECTED_NAV` | Zum vorherigen Bildschirm zurückkehren und Schritt wiederholen |
 
 ---
 
-## 3. CONSISTENCY *(Standards & Visuals)*
+## 3. KONSISTENZ *(Standards und Darstellung)*
 
-### 3.1 Event Terminology
+### 3.1 Begriffe zu Aktionen
 
-* **LEFT_CLICK / RIGHT_CLICK / DOUBLECLICK:** mouse button pressed and released.
-* **DRAG:** button held while the pointer moves between two points.
-* **KEYTEXT:** a value typed into the focused field, recorded per field rather
-  than per keystroke.
-* **KEYPRESS:** a named key or modifier chord.
-* **PASSWORD:** typing occurred in a masked field; the contents were not recorded.
+* **LEFT_CLICK / RIGHT_CLICK / DOUBLECLICK:** Maustaste gedrückt und losgelassen.
+* **DRAG:** Maustaste beim Verschieben gedrückt gehalten.
+* **KEYTEXT:** Eingabe im aktiven Feld, pro Feld aufgezeichnet.
+* **KEYPRESS:** Benannte Taste oder Tastenkombination.
+* **PASSWORD:** Eingabe in einem maskierten Feld; Inhalt nicht aufgezeichnet.
 
-### 3.2 UI Screen Context Mapping
+### 3.2 Bildschirmkontext
 
 <!-- PARSER_HOOK: START_IMAGE_GALLERY -->
-**Step {{number}} - {{window}}**
+**Schritt {{number}} - {{window}}**
 
 {{image_block}}
 
@@ -78,24 +73,21 @@ required by the target application.
 
 ---
 
-## 4. COMPLIANCE *(Quality & Control)*
+## 4. COMPLIANCE *(Qualität und Kontrolle)*
 
-### 4.1 Security & Privacy
+### 4.1 Sicherheit und Datenschutz
 
-Applied to this recording: <!-- PARSER_HOOK: INJECT_REDACTION_SUMMARY -->
+Für diese Aufnahme angewendet: <!-- PARSER_HOOK: INJECT_REDACTION_SUMMARY -->
 
-Password fields are suppressed at capture and their contents never written to
-disk. Card and national-insurance shaped values typed into ordinary fields are
-masked automatically. Any further redaction is the author's responsibility and
-is listed above.
+Passwortinhalte werden nicht gespeichert. Werte im Format von Karten- oder Sozialversicherungsnummern werden auch in normalen Feldern automatisch maskiert. Weitere Schwärzungen verantwortet der Autor.
 
-### 4.2 Revision History
+### 4.2 Versionshistorie
 
-| Version | Date | Description of Changes | Author |
+| Version | Datum | Beschreibung der Änderungen | Autor |
 | :--- | :--- | :--- | :--- |
-| 1.0 | <!-- PARSER_HOOK: INJECT_DATE --> | Captured procedure, <!-- PARSER_HOOK: INJECT_STEP_COUNT --> steps | <!-- PARSER_HOOK: INJECT_USER_ID --> |
+| 1.0 | <!-- PARSER_HOOK: INJECT_DATE --> | Aufgezeichnete Arbeitsanweisung, <!-- PARSER_HOOK: INJECT_STEP_COUNT --> Schritte | <!-- PARSER_HOOK: INJECT_USER_ID --> |
 
-### 4.3 Approvals & Sign-Offs
+### 4.3 Freigaben und Unterschriften
 
-* **Authorised Approver Signature:** ___________________________
-* **Date:** ___________________________
+* **Unterschrift der freigabeberechtigten Person:** ___________________________
+* **Datum:** ___________________________

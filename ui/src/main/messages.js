@@ -19,24 +19,50 @@
  */
 function fileProblem(err, { action = 'save the file' } = {}) {
   const code = err && err.code;
+  const deAction = {
+    'save the file': 'Datei speichern',
+    'export the guide': 'Anleitung exportieren',
+    'save the photo': 'Foto speichern',
+    'move the empty recording to the Recycle Bin': 'Leere Aufnahme in den Papierkorb verschieben'
+  }[action] || action;
   switch (code) {
     // Windows reports a file held open by another program as either of these,
     // and Word holding the .docx being exported over is the usual one.
     case 'EBUSY':
-      return `Could not ${action}: the file is open in another program. Close it there and try again.`;
+      return `Fehler beim Vorgang „${deAction}“: Die Datei ist in einem anderen Programm geöffnet. Schließe sie dort und versuche es erneut.`;
     case 'EPERM':
-      return `Could not ${action}: the file may be open in another program, or the folder may be `
-           + 'protected. Close the file, or choose a different folder.';
+      return `Fehler beim Vorgang „${deAction}“: Die Datei ist möglicherweise in einem anderen Programm geöffnet oder der Ordner ist `
+           + 'geschützt. Schließe die Datei oder wähle einen anderen Ordner.';
     case 'EACCES':
-      return `Could not ${action}: Windows will not let this app write there. Choose a different folder.`;
+      return `Fehler beim Vorgang „${deAction}“: Windows verweigert den Schreibzugriff. Wähle einen anderen Ordner.`;
     case 'ENOSPC':
-      return `Could not ${action}: the disk is full. Free some space and try again.`;
+      return `Fehler beim Vorgang „${deAction}“: Der Datenträger ist voll. Gib Speicherplatz frei und versuche es erneut.`;
     case 'ENOENT':
-      return `Could not ${action}: that folder is no longer there. Choose another.`;
+      return `Fehler beim Vorgang „${deAction}“: Der Ordner existiert nicht mehr. Wähle einen anderen.`;
     default:
       // Unknown causes are not guessed at. The log has the real one.
-      return `Could not ${action}. The details are in the log.`;
+      return `Vorgang „${deAction}“ fehlgeschlagen. Details stehen im Protokoll.`;
   }
 }
 
-module.exports = { fileProblem };
+function systemProblem(err) {
+  const code = err && err.code;
+  const raw = String(err && err.message || '');
+  const known = {
+    EACCES: 'Zugriff verweigert.', EPERM: 'Keine ausreichende Berechtigung.',
+    ENOENT: 'Datei oder Ordner nicht gefunden.', ENOSPC: 'Datenträger voll.',
+    EBUSY: 'Datei oder Ressource wird bereits verwendet.',
+    EEXIST: 'Datei oder Ordner existiert bereits.', ETIMEDOUT: 'Zeitüberschreitung.',
+    EINVAL: 'Ungültiger Parameter.', EIO: 'Ein-/Ausgabefehler.',
+    ENOMEM: 'Nicht genügend Arbeitsspeicher.', EROFS: 'Dateisystem ist schreibgeschützt.',
+    ECONNREFUSED: 'Verbindung abgelehnt.', ECONNRESET: 'Verbindung unterbrochen.',
+  };
+  if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];
+  if (/access (is )?denied|permission denied/i.test(raw)) return known.EACCES;
+  if (/file not found|no such file/i.test(raw)) return known.ENOENT;
+  if (/disk (is )?full|not enough space/i.test(raw)) return known.ENOSPC;
+  if (/timed? ?out|timeout/i.test(raw)) return known.ETIMEDOUT;
+  return 'Technischer Fehler. Details siehe Protokoll.';
+}
+
+module.exports = { fileProblem, systemProblem };

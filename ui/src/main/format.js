@@ -110,12 +110,12 @@ function migrate(data) {
  */
 function refusal(data) {
   const found = versionOf(data);
-  const claimed = Number.isFinite(found) ? `version ${found}` : 'an unknown version';
-  return `This recording was made by a newer version of Steps Recorder `
-       + `(${claimed}; this one reads up to version ${CURRENT}). `
-       + `Opening it here could discard the parts this version does not `
-       + `understand, so it has been left alone. Update Steps Recorder to `
-       + `open it.`;
+  const claimed = Number.isFinite(found) ? `Version ${found}` : 'eine unbekannte Version';
+  return `Diese Aufnahme wurde mit einer neueren Version von Steps Recorder erstellt `
+       + `(${claimed}; diese unterstützt bis Version ${CURRENT}). `
+       + `Beim Öffnen könnten Daten verloren gehen, die diese Version nicht `
+       + `versteht. Die Aufnahme bleibt unverändert. Aktualisiere Steps Recorder, um sie `
+       + `zu öffnen.`;
 }
 
 /**
@@ -128,9 +128,9 @@ function refusal(data) {
  * keeping.
  */
 function damaged() {
-  return 'The details of this recording could not be read - the file may be '
-       + 'damaged or have been edited by hand. Nothing has been changed, and '
-       + 'the screenshots are still in the folder.';
+  return 'Die Details dieser Aufnahme konnten nicht gelesen werden – die Datei ist möglicherweise '
+       + 'beschädigt oder wurde manuell bearbeitet. Es wurde nichts geändert, und '
+       + 'die Screenshots befinden sich weiterhin im Ordner.';
 }
 
 /**
@@ -142,8 +142,8 @@ function damaged() {
  * for anything flagged, which was true while that was the only way to be
  * flagged and became a lie the moment damage was another.
  */
-const REFUSAL_LABEL = 'Made by a newer version \u2014 cannot be opened here';
-const DAMAGED_LABEL = 'Damaged \u2014 left alone; the screenshots are still there';
+const REFUSAL_LABEL = 'Mit neuerer Version erstellt – hier nicht zu öffnen';
+const DAMAGED_LABEL = 'Beschädigt – unverändert; Screenshots sind weiterhin vorhanden';
 
 module.exports = {
   CURRENT, versionOf, canRead, migrate, foreign, OWNED,

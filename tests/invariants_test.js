@@ -212,7 +212,7 @@ console.log('\nnothing is recorded that the person did not ask for:');
 
   // Two recordings at once share one engine, one clock and one folder.
   check('a second recording cannot start on top of a first',
-        /if \(recordingSince\) \{[\s\S]{0,160}already being recorded/.test(body));
+        /if \(recordingSince\) \{[\s\S]{0,160}Eine Aufnahme läuft bereits/.test(body));
   check('and pausing is refused when nothing is recording',
         /'recording:pause'[\s\S]{0,400}if \(!recordingSince\) return \{ ok: false/.test(main));
   check('as it is in the window', /if \(state === 'idle'\) return;/.test(renderer));
@@ -628,7 +628,7 @@ console.log('\nevery way in behaves the same:');
         /async function openFromDisk\(\) \{[\s\S]{0,600}await showOpened\(r\);/.test(renderer));
   check('more than twelve recordings can be reached without searching',
         /libraryShowAll \? rows : rows\.slice\(0, LIBRARY_RECENT\)/.test(renderer)
-        && /Show all \$\{rows\.length\} recordings/.test(renderer));
+        && /Alle \$\{rows\.length\} Aufnahmen anzeigen/.test(renderer));
   check('Discard only ever empties a recording with no steps, from the recordings folder, to the Recycle Bin',
         /ipcMain\.handle\('session:discard'[\s\S]{0,400}if \(session\.steps\.length\)/.test(main)
         && /path\.dirname\(path\.resolve\(dir\)\)\.toLowerCase\(\) === path\.resolve\(root\)\.toLowerCase\(\)/.test(main)

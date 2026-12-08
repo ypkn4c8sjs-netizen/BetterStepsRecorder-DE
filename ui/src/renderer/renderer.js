@@ -23,7 +23,7 @@ const el = {
   template: $('set-template'), templatePick: $('set-template-pick'),
   templateClear: $('set-template-clear'), templateInfo: $('template-info'),
   templateCopy: $('set-template-copy'), templateFolder: $('set-template-folder'),
-  blur: $('btn-blur'), crop: $('btn-crop'),
+  blur: $('btn-blur'), pixelate: $('btn-pixelate'), crop: $('btn-crop'),
   wrap: $('shot-wrap'), selection: $('selection'),
   box: $('btn-box'), ellipse: $('btn-ellipse'), arrow: $('btn-arrow'),
   highlight: $('btn-highlight'), dragPreview: $('drag-preview'),
@@ -91,9 +91,10 @@ let state = 'idle';   // idle | recording | paused
 
 function setState(next) {
   state = next;
+  if (next !== 'idle' && $('dictationdlg').open) closeDictation();
   el.cDot.className = 'dot ' + (next === 'recording' ? 'rec' : next === 'paused' ? 'paused' : 'idle');
-  el.cState.textContent = next === 'paused' ? 'Paused' : 'Recording';
-  el.cPause.textContent = next === 'paused' ? 'Resume' : 'Pause';
+  el.cState.textContent = next === 'paused' ? 'Pausiert' : 'Aufnahme';
+  el.cPause.textContent = next === 'paused' ? 'Fortsetzen' : 'Pause';
   el.dot.className = 'dot ' + (next === 'recording' ? 'rec' : next === 'paused' ? 'paused' : 'idle');
   paintStatus();
 
@@ -216,13 +217,13 @@ el.stepsResize.addEventListener('dblclick', () => setStepsWidth(WIDTH_DEFAULT));
  * the same recording would be worse than one uninteresting word.
  */
 function paintStatus() {
-  if (state === 'recording') { el.status.textContent = 'Recording'; return; }
-  if (state === 'paused') { el.status.textContent = 'Paused'; return; }
+  if (state === 'recording') { el.status.textContent = 'Aufnahme'; return; }
+  if (state === 'paused') { el.status.textContent = 'Pausiert'; return; }
 
   const recorded = BsrSections.countSteps(steps);
-  if (!openDir || !recorded) { el.status.textContent = 'Idle'; return; }
+  if (!openDir || !recorded) { el.status.textContent = 'Bereit'; return; }
 
-  const count = `${recorded} step${recorded === 1 ? '' : 's'}`;
+  const count = `${recorded} Schritt${recorded === 1 ? '' : 'e'}`;
   const name = (el.sessionName.value || '').trim();
   el.status.textContent = name ? `${count} · ${name}` : count;
 }
@@ -242,7 +243,7 @@ function paintContinue() {
   const nothingOpen = state === 'idle' && !openDir && steps.length === 0;
   document.body.classList.toggle('nothing-open', nothingOpen);
   // "Untitled recording" over an empty window read as being inside one.
-  el.sessionName.placeholder = nothingOpen ? 'No recording open' : 'Untitled recording';
+  el.sessionName.placeholder = nothingOpen ? 'Keine Aufnahme geöffnet' : 'Unbenannte Aufnahme';
   el.sessionName.disabled = nothingOpen;
 
   el.continueBtn.hidden = !(state === 'idle' && openDir && steps.length > 0);
@@ -284,7 +285,7 @@ function renderList() {
   // photograph or a written step, and there is nothing to add them after.
 
   const recorded = BsrSections.countSteps(steps);
-  el.cCount.textContent = `${recorded} step${recorded === 1 ? '' : 's'}`;
+  el.cCount.textContent = `${recorded} Schritt${recorded === 1 ? '' : 'e'}`;
   el.empty.hidden = steps.length > 0;
   el.railCount.textContent = String(steps.length);
   el.list.replaceChildren();
@@ -326,11 +327,11 @@ function renderList() {
     const title = document.createElement('div');
     title.className = 'title';
     title.textContent = isSection
-      ? (s.text || '').trim() || 'Untitled section'
+      ? (s.text || '').trim() || 'Unbenannter Abschnitt'
       // A photograph with no caption yet shows the name its camera gave it,
       // which is the only thing distinguishing thirty of them in a list.
       : BsrAppName.rowTitle(s, recordedBefore(i))
-        || (s.action === 'photo' ? s.source || 'Photo' : BsrAppName.actionWord(s.action));
+        || (s.action === 'photo' ? s.source || 'Foto' : BsrAppName.actionWord(s.action));
 
     const v = s.verify;
     const stale = v && (v.status === 'missing');
@@ -342,26 +343,26 @@ function renderList() {
     // styling already say what it is, and the word only crowds a short name.
     // A note keeps its label, which distinguishes it from a recorded step.
     sub.textContent = isSection
-      ? (s.excluded ? 'excluded'
-         : !(s.text || '').trim() ? 'not named yet \u2014 will not appear in the guide'
+      ? (s.excluded ? 'ausgeschlossen'
+         : !(s.text || '').trim() ? 'Noch unbenannt – erscheint nicht in der Anleitung'
          : '')
       : isNote
-      ? (s.excluded ? 'note · excluded' : 'note')
+      ? (s.excluded ? 'Notiz · ausgeschlossen' : 'Notiz')
       // The application only where it changes - a recording in one program
       // printed that program's name under every single row - and what was
       // done in a person's words rather than the engine's.
       : [appChangedAt(i) ? BsrAppName.friendly(s.window?.process, s.window?.product) : null,
-         BsrAppName.actionWord(s.action), s.excluded ? 'excluded' : null]
+         BsrAppName.actionWord(s.action), s.excluded ? 'ausgeschlossen' : null]
           .filter(Boolean).join(' · ');
 
     if (v && !isNote) {
       const flag = document.createElement('span');
       flag.className = 'flag' + (v.status === 'match' ? ' ok' : '');
       flag.textContent = {
-        missing: ' · no longer found',
+        missing: ' · nicht mehr gefunden',
         match: '',
-        appNotRunning: ' · app not running',
-        inconclusive: ' · could not check',
+        appNotRunning: ' · Anwendung läuft nicht',
+        inconclusive: ' · Prüfung nicht möglich',
         noTarget: '',
       }[v.status] || '';
       if (flag.textContent) sub.append(flag);
@@ -394,6 +395,7 @@ function renderList() {
 }
 
 async function select(id) {
+  if (id !== selectedId && $('dictationdlg').open) closeDictation();
   // Whatever was typed into the step being left is saved as that step's, before
   // the box is given to the next one.
   if (pendingText && pendingText.id !== id) flushText();
@@ -414,13 +416,13 @@ async function select(id) {
   const isSection = BsrSections.isSection(step);
   const isNote = step.action === 'note' || isSection;
   // A written step has no screenshot, so the tools that act on one are moot.
-  for (const t of ['blur', 'crop', 'box', 'ellipse', 'arrow', 'highlight']) {
+  for (const t of ['blur', 'pixelate', 'crop', 'box', 'ellipse', 'arrow', 'highlight']) {
     el[t].hidden = isNote;
   }
   if (isNote && armedTool) armTool(armedTool);   // disarm: nothing to draw on
 
-  el.text.placeholder = isSection ? 'Name this phase of the procedure'
-                      : isNote ? 'Describe what the reader should do' : '';
+  el.text.placeholder = isSection ? 'Benenne diesen Abschnitt'
+                      : isNote ? 'Beschreibe die auszuführende Handlung' : '';
   el.indicator.style.display = 'none';
   el.indicator.replaceChildren();
 
@@ -430,8 +432,8 @@ async function select(id) {
   if (isNote) {
     el.shot.removeAttribute('src');
     el.meta.textContent = isSection
-      ? 'Section heading — groups the steps below it, and is not numbered'
-      : 'Written step — appears in the guide without a screenshot';
+      ? 'Abschnittsüberschrift – gruppiert folgende Schritte, ohne Nummerierung'
+      : 'Schriftlicher Schritt – erscheint ohne Screenshot';
     return;
   }
 
@@ -441,13 +443,13 @@ async function select(id) {
   const rowIndex = steps.indexOf(step);
   const stepNumber = steps.slice(0, rowIndex + 1).filter((s) => BsrSections.isStep(s)).length;
   el.meta.textContent = [
-    `Step ${stepNumber}`,
+    `Schritt ${stepNumber}`,
     BsrAppName.actionWord(step.action),
     step.window?.title ? `"${step.window.title}"` : null,
     step.point ? `${step.point.x}, ${step.point.y}` : null,
-    step.monitor ? `${Math.round(step.monitor.scale * 100)}% scaling` : null,
-    step.rerecordedAt ? 're-recorded' : null,
-    step.redacted ? 'redacted' : null,
+    step.monitor ? `${Math.round(step.monitor.scale * 100)}% Skalierung` : null,
+    step.rerecordedAt ? 'Erneut aufgenommen' : null,
+    step.redacted ? 'Unkenntlich gemacht' : null,
     step.verify ? verifyLabel(step.verify) : null,
   ].filter(Boolean).join('   ·   ');
 
@@ -467,12 +469,12 @@ async function select(id) {
  * Doing this in CSS pixels instead is what makes indicators drift on scaled displays.
  */
 function verifyLabel(v) {
-  const when = v.at ? new Date(v.at).toLocaleString() : '';
+  const when = v.at ? new Date(v.at).toLocaleString("de-DE") : '';
   return {
-    missing: `control no longer found (checked ${when})`,
-    match: `still matches (checked ${when})`,
-    appNotRunning: 'not checked — app was not running',
-    inconclusive: 'could not check reliably',
+    missing: `Steuerelement nicht mehr gefunden (geprüft: ${when})`,
+    match: `Stimmt weiterhin überein (geprüft: ${when})`,
+    appNotRunning: 'Nicht geprüft – Anwendung war nicht geöffnet',
+    inconclusive: 'Keine zuverlässige Prüfung möglich',
     noTarget: null,
   }[v.status] || null;
 }
@@ -549,12 +551,12 @@ function placeMarkHandles(step) {
   const mark = (step.marks || []).find((m) => m.id === selectedMarkId);
   if (!mark) return;
 
-  const SAYS = { from: 'Drag to swing the tail', to: 'Drag to move the point' };
+  const SAYS = { from: 'Ziehen, um den Zeiger zu drehen', to: 'Ziehen, um die Spitze zu verschieben' };
   for (const handle of BsrAnnotate.handlesOf(mark)) {
     const dot = document.createElement('div');
     dot.className = `mark-handle h-${handle.key}`;
     dot.dataset.handle = handle.key;
-    dot.title = SAYS[handle.key] || 'Drag to resize';
+    dot.title = SAYS[handle.key] || 'Zum Ändern der Größe ziehen';
     dot.style.left = `${handle.x}%`;
     dot.style.top = `${handle.y}%`;
     el.markHandles.append(dot);
@@ -593,7 +595,7 @@ function placeIndicator(step) {
     const p = BsrMarker.plan({ x: pos.x, y: pos.y }, opts);
     const handle = document.createElement('div');
     handle.className = 'rotate-handle';
-    handle.title = 'Drag to turn the arrow';
+    handle.title = 'Zum Drehen des Pfeils ziehen';
     // Percent for the tip, pixels for the offset out to the tail.
     handle.style.left = `calc(${pos.x}% + ${Math.round(p.tailX - p.tipX)}px)`;
     handle.style.top = `calc(${pos.y}% + ${Math.round(p.tailY - p.tipY)}px)`;
@@ -619,7 +621,7 @@ function keycaps(accelerator) {
   const frag = document.createDocumentFragment();
   for (const part of String(accelerator || '').split('+').filter(Boolean)) {
     const k = document.createElement('kbd');
-    k.textContent = { Control: 'Ctrl', Super: 'Win' }[part] || part;
+    k.textContent = { Control: 'Strg', Ctrl: 'Strg', Super: 'Windows', Shift: 'Umschalt', Backspace: 'Rücktaste', Delete: 'Entf', Insert: 'Einfg', Home: 'Pos1', End: 'Ende', PageUp: 'Bild auf', PageDown: 'Bild ab', Left: 'Pfeil links', Right: 'Pfeil rechts', Up: 'Pfeil hoch', Down: 'Pfeil runter', Enter: 'Eingabetaste' }[part] || part;
     frag.append(k);
   }
   return frag;
@@ -635,7 +637,7 @@ function paintShortcuts(state) {
                                 [el.kStop, state.stopActive]]) {
     if (!active) {
       const warn = document.createElement('span');
-      warn.textContent = ' in use elsewhere';
+      warn.textContent = ' Bereits anderweitig belegt';
       warn.style.color = 'var(--rec)';
       node.append(warn);
     }
@@ -644,11 +646,11 @@ function paintShortcuts(state) {
   el.hotkeyHint.replaceChildren(keycaps(state.pause));
   // "start/pause", because the same key does both depending on whether
   // anything is recording - and the start half is the one nobody knew about.
-  el.hotkeyHint.append(' start/pause');
+  el.hotkeyHint.append(' Start/Pause');
   const sep = document.createElement('span');
   sep.className = 'sep';
   sep.textContent = '\u00b7';
-  el.hotkeyHint.append(sep, keycaps(state.stop), ' stop');
+  el.hotkeyHint.append(sep, keycaps(state.stop), ' Stopp');
 }
 
 async function refreshShortcuts() {
@@ -679,7 +681,7 @@ function isDeleteKey(e) {
 
 /** What the right-click menu shows beside Delete. */
 function deleteKeyLabel() {
-  return deleteKey === 'backspace' ? 'Backspace' : 'Del';
+  return deleteKey === 'backspace' ? 'Rücktaste' : 'Entf';
 }
 
 // Read at start-up, not only when a dialog opens: the key has to work from the
@@ -725,8 +727,8 @@ for (const btn of document.querySelectorAll('.k-set')) {
     const row = btn.closest('.keyrow');
     listeningFor = { which: btn.dataset.which, row, btn, label: btn.textContent };
     row.classList.add('listening');
-    btn.textContent = 'Press keys\u2026';
-    row.querySelector('.k-keys').textContent = 'press a combination, or Esc to cancel';
+    btn.textContent = 'Tasten drücken…';
+    row.querySelector('.k-keys').textContent = 'Tastenkombination drücken oder Esc zum Abbrechen';
     el.kError.hidden = true;
     // The application's own hotkeys are taken at the operating system, ahead
     // of this window - so until they are released, the chord being replaced
@@ -804,12 +806,12 @@ function acceleratorFrom(e) {
   else if (e.key === ' ' || e.code === 'Space') main = 'Space';
   else if (NAMED_KEYS[e.key]) main = NAMED_KEYS[e.key];
   else if (e.key.length === 1) main = e.key.toUpperCase();
-  else return { error: `${e.key} cannot be part of a global shortcut. `
-                     + 'Try a letter, a number or a function key.' };
+  else return { error: `${e.key} kann nicht Teil einer globalen Tastenkombination sein. `
+                     + 'Verwende einen Buchstaben, eine Zahl oder eine Funktionstaste.' };
 
   if (!mods.length && !/^F\d{1,2}$/.test(main)) {
-    return { error: 'That needs a modifier — Ctrl, Alt or Shift — '
-                  + 'or a function key on its own.' };
+    return { error: 'Dafür ist eine Zusatztaste erforderlich – Strg, Alt oder Umschalt – '
+                  + 'oder eine einzelne Funktionstaste.' };
   }
   return { accelerator: [...mods, main].join('+') };
 }
@@ -939,7 +941,7 @@ async function openSetup() {
   if (!templates.length) {
     const opt = document.createElement('option');
     opt.value = '';
-    opt.textContent = 'No templates found';
+    opt.textContent = 'Keine Vorlagen gefunden';
     el.suTemplate.append(opt);
   }
 
@@ -947,7 +949,7 @@ async function openSetup() {
   el.suScope.replaceChildren();
   const everything = document.createElement('option');
   everything.value = '';
-  everything.textContent = 'Everything on screen';
+  everything.textContent = 'Alles auf dem Bildschirm';
   el.suScope.append(everything);
 
   const r = await window.bsr.listWindows();
@@ -957,7 +959,7 @@ async function openSetup() {
     seen.add(w.pid);
     const opt = document.createElement('option');
     opt.value = String(w.pid);
-    opt.textContent = `Only ${w.process} — ${w.title}`;
+    opt.textContent = `Nur ${w.process} — ${w.title}`;
     el.suScope.append(opt);
   }
 
@@ -970,8 +972,8 @@ async function openSetup() {
   el.suScope.value = available ? chosen : '';
   if (chosen && !available) {
     // Not widened silently: the program is gone, so say what that means here.
-    showNotice(`${scopeChoice.label} is not running any more, so this recording is set to `
-             + 'everything on screen. Choose a program in the dialog if that is not what you want.');
+    showNotice(`${scopeChoice.label} ist nicht mehr geöffnet. Daher erfasst diese Aufnahme `
+             + 'den gesamten Bildschirm. Wähle im Dialog bei Bedarf ein anderes Programm.');
   }
 
   syncPurpose();
@@ -991,7 +993,7 @@ el.suGo.addEventListener('click', async () => {
     templatePath: purpose === 'sop' ? el.suTemplate.value : '',
     scopePids: pid ? [Number(pid)] : [],
     scopeLabel: pid
-      ? el.suScope.selectedOptions[0].textContent.replace(/^Only /, '')
+      ? el.suScope.selectedOptions[0].textContent.replace(/^Nur /, '')
       : 'Everything',
   };
   el.setupDlg.close();
@@ -1018,7 +1020,7 @@ function recordingBegan(r) {
     marked.clear();
   }
   el.sessionName.value = r.name || '';
-  el.scopeBtn.textContent = `Capture: ${r.scope}`;
+  el.scopeBtn.textContent = `Aufnahme: ${r.scope === 'Everything' ? 'Alles' : r.scope}`;
   recordingScope = r.scope || '';
   el.notice.hidden = true;
   el.finished.hidden = true;
@@ -1095,15 +1097,15 @@ function recordingFinished() {
 function offerDiscard() {
   const only = recordingScope && recordingScope !== 'Everything' ? recordingScope : '';
   showNotice(only
-    ? `Nothing was recorded. Only clicks in ${only} are captured in this recording.`
-    : 'Nothing was recorded.', {
-    actions: [{ label: 'Discard it', run: discardEmpty }],
+    ? `Es wurde nichts aufgezeichnet. Only clicks in ${only} are captured in this recording.`
+    : 'Es wurde nichts aufgezeichnet.', {
+    actions: [{ label: 'Verwerfen', run: discardEmpty }],
   });
 }
 
 async function discardEmpty() {
   const r = await window.bsr.discardRecording();
-  if (!r || !r.ok) { showNotice((r && r.error) || 'The empty recording was kept.'); return; }
+  if (!r || !r.ok) { showNotice((r && r.error) || 'Die leere Aufnahme wurde behalten.'); return; }
   forgetOpen();
   await showLibrary();
 }
@@ -1119,8 +1121,8 @@ function showFinished() {
   const n = BsrSections.countSteps(steps);
   if (!n) { el.finished.hidden = true; return; }
   const name = (el.sessionName.value || '').trim();
-  const count = `${n} step${n === 1 ? '' : 's'}`;
-  el.finishedText.textContent = name ? `Saved \u2014 ${name}, ${count}` : `Saved \u2014 ${count}`;
+  const count = `${n} Schritt${n === 1 ? '' : 'e'}`;
+  el.finishedText.textContent = name ? `Gespeichert – ${name}, ${count}` : `Gespeichert – ${count}`;
   // The notice bar is left as it is. It is where everything meant for after a
   // recording goes - a program that could not be seen, a step that failed, the
   // size of the screenshots - because the strip has no room for it. Hiding it
@@ -1201,8 +1203,8 @@ async function deleteSelection() {
   }
 
   const n = r.removed || ids.length;
-  showNotice(`Deleted ${n} step${n === 1 ? '' : 's'}.`, {
-    actions: [{ label: 'Undo', run: () => undoOnce() }],
+  showNotice(`${n} Schritt${n === 1 ? '' : 'e'} gelöscht.`, {
+    actions: [{ label: 'Rückgängig', run: () => undoOnce() }],
   });
 }
 
@@ -1311,6 +1313,96 @@ el.text.addEventListener('input', () => {
 // Leaving the box is the end of the edit: nothing waits on a timer after that.
 el.text.addEventListener('blur', () => { flushText(); });
 
+// Dictation is a preview, never an automatic edit of the selected step.
+let dictationTarget = null;
+let dictationRun = 0;
+let dictationBusy = false;
+let dictationStopping = false;
+const dictationDialog = $('dictationdlg');
+const dictationText = $('dictation-text');
+const dictationStatus = $('dictation-status');
+
+function paintDictation() {
+  $('dictation-start').disabled = dictationBusy;
+  $('dictation-stop').disabled = !dictationBusy || dictationStopping;
+  $('dictation-apply').disabled = dictationBusy || !dictationText.value.trim();
+  dictationText.readOnly = dictationBusy;
+}
+
+function closeDictation() {
+  ++dictationRun;
+  dictationTarget = null;
+  if (dictationBusy) window.bsr.cancelDictation();
+  dictationBusy = false;
+  dictationStopping = false;
+  dictationText.value = '';
+  if (dictationDialog.open) dictationDialog.close();
+}
+
+$('btn-dictation').addEventListener('click', async () => {
+  if (state !== 'idle' || !selectedId || dictationDialog.open) return;
+  const target = selectedId;
+  await flushText();
+  if (target !== selectedId || state !== 'idle' || dictationDialog.open) return;
+  dictationTarget = steps.find(s => s.id === target);
+  if (!dictationTarget) return;
+  dictationText.value = '';
+  dictationStatus.textContent = 'Bereit zum Diktieren.';
+  paintDictation();
+  dictationDialog.showModal();
+});
+$('dictation-start').addEventListener('click', async () => {
+  if (!dictationTarget || dictationBusy) return;
+  const run = ++dictationRun;
+  dictationBusy = true;
+  dictationStopping = false;
+  dictationStatus.textContent = 'Spracherkennung wird gestartet …';
+  paintDictation();
+  let result;
+  try { result = await window.bsr.startDictation(); }
+  catch { result = { ok: false, error: 'Spracheingabe fehlgeschlagen.' }; }
+  if (run !== dictationRun || !dictationDialog.open) return;
+  dictationBusy = false;
+  dictationStopping = false;
+  if (result.ok) {
+    const text = result.text.trim();
+    if (text) dictationText.value += (dictationText.value && !/\s$/.test(dictationText.value) ? ' ' : '') + text;
+    dictationStatus.textContent = text ? 'Aufnahme beendet. Bitte prüfe den erkannten Text.' : 'Kein Text erkannt. Du kannst es erneut versuchen.';
+  } else {
+    dictationStatus.textContent = result.error || 'Spracheingabe abgebrochen.';
+  }
+  paintDictation();
+});
+window.bsr.onDictationReady(() => {
+  if (dictationBusy && !dictationStopping && dictationDialog.open)
+    dictationStatus.textContent = 'Mikrofon aktiv – bitte sprechen (maximal 2 Minuten).';
+});
+$('dictation-stop').addEventListener('click', () => {
+  if (!dictationBusy || dictationStopping) return;
+  dictationStopping = true;
+  dictationStatus.textContent = 'Aufnahme wird beendet …';
+  paintDictation();
+  window.bsr.stopDictation();
+});
+dictationText.addEventListener('input', paintDictation);
+$('dictation-cancel').addEventListener('click', closeDictation);
+dictationDialog.addEventListener('cancel', e => { e.preventDefault(); closeDictation(); });
+$('dictation-apply').addEventListener('click', async () => {
+  if (dictationBusy || !dictationTarget || !dictationText.value.trim()) return;
+  if (state !== 'idle' || steps.find(s => s.id === selectedId) !== dictationTarget) {
+    closeDictation();
+    showNotice('Der ausgewählte Schritt wurde geändert. Spracheingabe nicht übernommen.');
+    return;
+  }
+  const original = el.text.value;
+  el.text.value = original + (original && !/\s$/.test(original) ? ' ' : '') + dictationText.value.trim();
+  closeDictation();
+  el.text.dispatchEvent(new Event('input'));
+  await flushText();
+  el.text.focus();
+});
+
+
 // ---- events from the capture engine ----------------------------------------
 
 window.bsr.onStep(({ replaced, index, step }) => {
@@ -1329,9 +1421,9 @@ function savedState(count, dir) {
   el.saveState.replaceChildren();
   const tick = document.createElement('span');
   tick.className = 'ok';
-  tick.textContent = '✓ Saved';
+  tick.textContent = '✓ Gespeichert';
   const rest = document.createElement('span');
-  rest.textContent = ` · ${count} step${count === 1 ? '' : 's'} · `;
+  rest.textContent = ` · ${count} Schritt${count === 1 ? '' : 'e'} · `;
   const path = document.createElement('span');
   path.className = 'path';
   path.textContent = dir;
@@ -1350,8 +1442,8 @@ window.bsr.onError((m) => {
   console.error('[capture]', m);
   if (state !== 'idle') recordingFinished();
   else setState('idle');
-  showNotice('The recorder hit a problem it could not recover from. Try again; if it keeps '
-           + 'happening, restart Steps Recorder. The details are in the log.');
+  showNotice('Bei der Aufnahme trat ein schwerwiegender Fehler auf. Versuche es erneut. Falls er erneut '
+           + 'auftritt, starte Steps Recorder neu. Details stehen im Protokoll.');
 });
 
 /**
@@ -1366,9 +1458,9 @@ window.bsr.onExit((m = {}) => {
   if (!m.duringRecording) { setState('idle'); return; }
   recordingFinished();
   const n = m.steps || 0;
-  showNotice('The recording stopped unexpectedly'
-           + (n ? ` after ${n} step${n === 1 ? '' : 's'}` : '')
-           + '. Everything recorded up to then is saved - press Continue this recording to carry on.');
+  showNotice('Die Aufnahme wurde unerwartet beendet'
+           + (n ? ` nach ${n} Schritt${n === 1 ? '' : 'e'}` : '')
+           + '. Alle bisherigen Schritte wurden gespeichert. Klicke auf Aufnahme fortsetzen.');
 });
 
 /**
@@ -1392,13 +1484,13 @@ function paintBlocked(m) {
 
   // The filename, because a program running as administrator will not tell a
   // lesser one its product name.
-  const name = BsrAppName.friendly(m.process, '') || 'this program';
-  el.cBlocked.textContent = `Can't see ${name}: running as administrator`;
-  el.cBlocked.title = `${name} is running as administrator, and Windows does not let `
-    + `Steps Recorder see what happens in it, so nothing there is being recorded.`;
-  showNotice(`Clicks in ${name} were not recorded: it was running as administrator, `
-    + `and Windows does not let Steps Recorder see into it. Start ${name} the normal `
-    + `way, or run Steps Recorder as administrator too.`);
+  const name = BsrAppName.friendly(m.process, '') || 'dieses Programm';
+  el.cBlocked.textContent = `${name} nicht erfassbar: läuft als Administrator`;
+  el.cBlocked.title = `${name} läuft als Administrator. Windows verhindert, dass `
+    + `Steps Recorder dessen Aktionen erfasst.`;
+  showNotice(`Klicks in ${name} wurden nicht erfasst, da die Anwendung als Administrator lief. `
+    + `Windows verhindert den Zugriff. Starte ${name} ohne erhöhte Rechte `
+    + `oder bitte die IT um Freigabe.`);
 }
 
 window.bsr.onBlocked(paintBlocked);
@@ -1428,7 +1520,7 @@ async function rerecordSelected() {
   el.arming.hidden = true;
 
   if (r && r.cancelled) return;
-  if (!r || !r.ok) { showNotice((r && r.error) || 'That step could not be re-recorded.'); return; }
+  if (!r || !r.ok) { showNotice((r && r.error) || 'Dieser Schritt konnte nicht erneut aufgenommen werden.'); return; }
 }
 
 // Cancel used to hide the overlay and nothing else: the window stayed
@@ -1444,7 +1536,7 @@ window.bsr.onReplaced(({ index, step, notice }) => {
   renderList();
   if (selectedId === step.id) select(step.id);
   // What came across and what did not, with the way back.
-  if (notice) showNotice(notice, { actions: [{ label: 'Undo', run: () => undoOnce() }] });
+  if (notice) showNotice(notice, { actions: [{ label: 'Rückgängig', run: () => undoOnce() }] });
 });
 
 /**
@@ -1454,12 +1546,12 @@ window.bsr.onReplaced(({ index, step, notice }) => {
 async function replacePicture(id, from) {
   const r = await window.bsr.replaceImage(id, from);
   if (!r || r.cancelled) return;
-  if (!r.ok) { showNotice(r.error || 'The picture could not be replaced.'); return; }
+  if (!r.ok) { showNotice(r.error || 'Das Bild konnte nicht ersetzt werden.'); return; }
   const i = steps.findIndex((s) => s.id === id);
   if (i !== -1 && r.step) steps[i] = r.step;
   renderList();
   await select(id);
-  showNotice(r.notice || 'Picture replaced.', { actions: [{ label: 'Undo', run: () => undoOnce() }] });
+  showNotice(r.notice || 'Bild ersetzt.', { actions: [{ label: 'Rückgängig', run: () => undoOnce() }] });
 }
 
 
@@ -1479,9 +1571,9 @@ async function replacePicture(id, from) {
  * unusable.
  */
 async function checkRecording() {
-  if (!steps.length) { showNotice('Open a recording first.'); return; }
+  if (!steps.length) { showNotice('Öffne zuerst eine Aufnahme.'); return; }
 
-  el.saveState.textContent = 'Checking\u2026';
+  el.saveState.textContent = 'Wird geprüft…';
   try {
     const r = await window.bsr.verifySession();
     if (!r.ok) {
@@ -1499,9 +1591,9 @@ async function checkRecording() {
     const notRunning = t.appNotRunning || 0;
     const parts = [];
     parts.push(stale
-      ? `${stale} of ${r.checked} steps no longer match`
-      : `all ${r.checked} checked steps still match`);
-    if (notRunning) parts.push(`${notRunning} could not be checked (app not running)`);
+      ? `${stale} von ${r.checked} Schritten stimmen nicht mehr überein`
+      : `Alle ${r.checked} geprüften Schritte stimmen weiterhin überein`);
+    if (notRunning) parts.push(`${notRunning} konnten nicht geprüft werden (Anwendung nicht geöffnet)`);
     el.saveState.textContent = parts.join(' · ');
 
     // Deliberately not an alert: a routine result should not freeze the window,
@@ -1509,7 +1601,7 @@ async function checkRecording() {
     // named in the status line instead.
     if (stale) {
       el.saveState.textContent = parts.join(' · ')
-        + ' — select one and use "Re-record step"';
+        + ' — wähle einen aus und verwende „Schritt neu aufnehmen“';
     }
   } finally {
     // The status line carries the answer, so there is nothing to put back.
@@ -1542,6 +1634,7 @@ const atHome = () => showingLibrary;
 
 function showPane(which) {
   const home = which === 'library';
+  if (home && $('dictationdlg').open) closeDictation();
   showingLibrary = home;
   el.detailEmpty.hidden = !home;
   el.detailBody.hidden = home;
@@ -1563,21 +1656,49 @@ async function showLibrary() {
   await renderLibrary();
 }
 
+async function saveProject(as=false) {
+  await flushText();
+  const r=await window.bsr.saveProject(as);
+  if(r.ok)showNotice('Projekt gespeichert: '+r.file);
+  else if(r.error)showNotice(r.error);
+}
+async function openProject() {
+  await flushText();
+  const r=await window.bsr.openProject();
+  if(r.ok){await showOpened(r);renderLibrary();}
+  else if(r.error)showNotice(r.error);
+}
+async function mergeProject(replace=false) {
+  await flushText();
+  const ids=replace?(marked.size?[...marked]:selectedId?[selectedId]:[]):[];
+  if(replace&&!ids.length)return;
+  const r=await window.bsr.mergeProject(selectedId,ids);
+  if(!r.ok){if(r.error)showNotice(r.error);return;}
+  steps=r.steps;marked.clear();renderList();await select(r.first);
+  showNotice(r.count+' Schritte übernommen.');
+}
+
 el.recordings.addEventListener('click', (e) => {
   e.stopPropagation();
   const r = el.recordings.getBoundingClientRect();
   showContext(r.left, r.bottom + 4, [
-    { label: 'Your recordings, and the search',
+    { label: 'Aufnahmen und Suche',
       enabled: !atHome(),
       run: () => showLibrary() },
-    { label: 'Open one from anywhere\u2026', run: () => openFromDisk() },
-    { label: 'Close this recording',
+    { label: 'Projekt öffnen…', enabled: state === 'idle', run: () => openProject() },
+    { label: 'Projekt speichern', enabled: Boolean(openDir) && state === 'idle', run: () => saveProject() },
+    { label: 'Projekt speichern unter…', enabled: Boolean(openDir) && state === 'idle', run: () => saveProject(true) },
+    { label: 'Teilprojekt nach Auswahl einfügen…', enabled: Boolean(openDir) && state === 'idle', run: () => mergeProject() },
+    { label: 'Ausgewählte Schritte durch Teilprojekt ersetzen…', enabled: Boolean(selectedId) && state === 'idle', run: () => mergeProject(true) },
+    null,
+    { label: 'Aufnahme aus einem Ordner öffnen…', run: () => openFromDisk() },
+    { label: 'Diese Aufnahme schließen',
       enabled: Boolean(openDir) && state === 'idle',
       run: () => closeRecording() },
     null,
     // Rare, and it needs the application it describes to be running - which is
     // exactly why it stopped being a button that sat in the window all day.
-    { label: 'Check this recording still matches',
+    { label: 'Aufnahme auf Übereinstimmung prüfen',
       enabled: steps.length > 0,
       run: () => checkRecording() },
   ]);
@@ -1607,9 +1728,9 @@ async function showOpened(res, at = null) {
   // because a recording that quietly grew four steps between one opening and
   // the next would be alarming rather than convenient.
   if (res.photos) {
-    showNotice(`${res.photos} photo${res.photos === 1 ? '' : 's'} from the `
-             + `recording's folder ${res.photos === 1 ? 'was' : 'were'} added `
-             + `at the end. The originals are in its originals folder.`);
+    showNotice(`${res.photos} Foto${res.photos === 1 ? '' : 's'} aus dem `
+             + `Aufnahmeordner ${res.photos === 1 ? 'wurde' : 'wurden'} `
+             + `am Ende hinzugefügt. Die Originale befinden sich im Ordner originals.`);
   }
   if (res.photoErrors && res.photoErrors.length) showNotice(res.photoErrors.join(' '));
 
@@ -1686,7 +1807,7 @@ function libraryRow(r, query) {
 
   const name = document.createElement('div');
   name.className = 'lib-name';
-  const label = r.name || 'Untitled recording';
+  const label = r.name || 'Unbenannte Aufnahme';
   if (query) name.append(highlighted(label, query));
   else name.textContent = label;
 
@@ -1698,16 +1819,16 @@ function libraryRow(r, query) {
   // version" over a recording that was simply damaged - the listing was right,
   // the refusal was right, and the words under it were wrong.
   meta.textContent = r.unreadable
-    ? (r.unreadableLabel || 'Cannot be opened here')
-    : (r.app || 'No application recorded');
+    ? (r.unreadableLabel || 'Kann hier nicht geöffnet werden')
+    : (r.app || 'Keine Anwendung aufgezeichnet');
 
   const count = document.createElement('div');
   count.className = 'lib-count';
   const n = document.createElement('div');
-  n.textContent = `${r.steps} step${r.steps === 1 ? '' : 's'}`;
+  n.textContent = `${r.steps} Schritt${r.steps === 1 ? '' : 'e'}`;
   const when = document.createElement('div');
   when.className = 'lib-when';
-  when.textContent = r.savedAt ? new Date(r.savedAt).toLocaleString() : '';
+  when.textContent = r.savedAt ? new Date(r.savedAt).toLocaleString("de-DE") : '';
 
   // What this one costs. A single recording of anything animated can be most
   // of a folder, and without this the only way to find it is Explorer.
@@ -1743,7 +1864,7 @@ function libraryRow(r, query) {
     if (r.more) {
       const more = document.createElement('li');
       more.className = 'lib-more';
-      more.textContent = `and ${r.more} more in this recording`;
+      more.textContent = `und ${r.more} weitere in dieser Aufnahme`;
       list.append(more);
     }
     row.append(list);
@@ -1765,7 +1886,7 @@ async function paintUsage() {
   if (!u || !u.ok) { el.libraryUsage.textContent = ''; return; }
 
   el.libraryUsage.replaceChildren();
-  el.libraryUsage.append('Recordings save as you go to ');
+  el.libraryUsage.append('Aufnahmen werden automatisch gespeichert in ');
 
   const path = document.createElement('span');
   path.className = 'path';
@@ -1776,19 +1897,19 @@ async function paintUsage() {
   // Amber past a gigabyte. Not a warning - just the point at which somebody
   // would want to know without having gone looking.
   if (u.bytes >= 1024 * 1024 * 1024) size.className = 'heavy';
-  size.textContent = ` \u2014 ${u.recordings} recording${u.recordings === 1 ? '' : 's'}, `
+  size.textContent = ` \u2014 ${u.recordings} Aufnahme${u.recordings === 1 ? '' : 'n'}, `
                    + BsrBytes.human(u.bytes);
   el.libraryUsage.append(size);
 
   // Settings says the same thing beside the folder it is about.
   if (el.rootUsage) {
     const held = u.recordings
-      ? `Currently ${u.recordings} recording${u.recordings === 1 ? '' : 's'}, `
+      ? `Derzeit ${u.recordings} Aufnahme${u.recordings === 1 ? '' : 'n'}, `
         + `${BsrBytes.human(u.bytes)}. `
-      : 'No recordings yet. ';
+      : 'Noch keine Aufnahmen. ';
     el.rootUsage.textContent = held
-      + 'Recordings save as you go, so there is no Save button - there is '
-      + 'nothing to save.';
+      + 'Aufnahmen werden automatisch gespeichert – '
+      + 'über Aufnahmen kannst du zusätzlich eine portable Projektdatei speichern.';
   }
 }
 
@@ -1811,7 +1932,7 @@ async function renderLibrary() {
     const rows = await window.bsr.listLibrary();
     if (stamp !== librarySearchAt) return;
     paintUsage();
-    el.libraryHeading.textContent = 'Recent recordings';
+    el.libraryHeading.textContent = 'Letzte Aufnahmen';
     el.libraryFound.textContent = '';
     el.libraryList.replaceChildren();
     el.libraryEmpty.hidden = rows.length > 0;
@@ -1821,7 +1942,7 @@ async function renderLibrary() {
       const more = document.createElement('button');
       more.type = 'button';
       more.className = 'library-more';
-      more.textContent = `Show all ${rows.length} recordings`;
+      more.textContent = `Alle ${rows.length} Aufnahmen anzeigen`;
       more.addEventListener('click', () => { libraryShowAll = true; renderLibrary(); });
       el.libraryList.append(more);
     }
@@ -1830,15 +1951,15 @@ async function renderLibrary() {
 
   const res = await window.bsr.searchLibrary(query);
   if (stamp !== librarySearchAt) return;
-  if (!res || !res.ok) { showNotice((res && res.error) || 'Could not search.'); return; }
+  if (!res || !res.ok) { showNotice((res && res.error) || 'Suche fehlgeschlagen.'); return; }
 
   const results = res.results || [];
   // The heading was still saying "Recent recordings" over a list of search
   // results, which is a small lie the eye notices before the mind does.
-  el.libraryHeading.textContent = 'Recordings matching your search';
+  el.libraryHeading.textContent = 'Aufnahmen passend zur Suche';
   el.libraryFound.textContent = results.length
-    ? `${results.length} recording${results.length === 1 ? '' : 's'}`
-    : 'nothing found';
+    ? `${results.length} Aufnahme${results.length === 1 ? '' : 'n'}`
+    : 'Nichts gefunden';
   el.libraryEmpty.hidden = true;
   el.libraryList.replaceChildren();
   for (const r of results) el.libraryList.append(libraryRow(r, query));
@@ -1936,7 +2057,7 @@ function clearDropHints() {
  */
 async function addNoteBelow(afterId = selectedId) {
   const r = await window.bsr.addNote('', afterId);
-  if (!r) { showNotice('Open or start a recording first.'); return; }
+  if (!r) { showNotice('Öffne oder starte zuerst eine Aufnahme.'); return; }
 
   steps.splice(r.index, 0, r.step);
   renderList();
@@ -1953,7 +2074,7 @@ async function addPhotos(files) {
   const r = await window.bsr.addPhotos(files || null, selectedId);
   if (!r || r.ok === false) {
     if (r && r.cancelled) return;
-    showNotice((r && r.error) || 'Could not add the photos.');
+    showNotice((r && r.error) || 'Fotos konnten nicht hinzugefügt werden.');
     return;
   }
 
@@ -2031,7 +2152,7 @@ function phaseName(app) {
 
 async function addSection(text, afterId) {
   const r = await window.bsr.addSection(text, afterId);
-  if (!r) { showNotice('Open or start a recording first.'); return null; }
+  if (!r) { showNotice('Öffne oder starte zuerst eine Aufnahme.'); return null; }
 
   steps.splice(r.index, 0, r.step);
   renderList();
@@ -2047,11 +2168,11 @@ async function addSection(text, afterId) {
 /** What + Add offers, and what a step's own menu offers below itself. */
 function addMenuItems(afterId = selectedId) {
   return [
-    { label: 'Note \u2014 an instruction that was not a click',
+    { label: 'Notiz – Anweisung ohne Klick',
       run: () => addNoteBelow(afterId) },
-    { label: 'Section heading \u2014 to group the steps below it',
+    { label: 'Abschnittsüberschrift – folgende Schritte gruppieren',
       run: () => addSection('', afterId) },
-    { label: 'Photographs from a camera\u2026',
+    { label: 'Fotos von einer Kamera…',
       run: () => addPhotos(null) },
   ];
 }
@@ -2072,12 +2193,12 @@ function suggestionRow(hint, index) {
 
   const why = document.createElement('span');
   why.className = 'why';
-  why.textContent = `Moves to ${phaseName(hint.app)} here`;
+  why.textContent = `Hier wird zu ${phaseName(hint.app)} gewechselt`;
 
   const add = document.createElement('button');
   add.className = 'tiny';
-  add.textContent = '+ Section';
-  add.title = 'Add a heading above this step';
+  add.textContent = '+ Abschnitt';
+  add.title = 'Überschrift vor diesem Schritt hinzufügen';
   add.addEventListener('click', (e) => {
     e.stopPropagation();
     // Anchored to the row before, because insertion is "after" - which puts the
@@ -2093,7 +2214,7 @@ function suggestionRow(hint, index) {
   const no = document.createElement('button');
   no.className = 'no';
   no.textContent = '\u00d7';
-  no.title = 'Not a phase boundary';
+  no.title = 'Keine Abschnittsgrenze';
   no.addEventListener('click', async (e) => {
     e.stopPropagation();
     const step = steps.find((x) => x.id === hint.id);
@@ -2123,7 +2244,7 @@ async function stepHistory(direction) {
   if (!r.ok) {
     // The strip, not a dialog: an undo that cannot be applied is worth saying
     // and not worth a click to dismiss.
-    showNotice(r.error || `Nothing to ${direction}.`);
+    showNotice(r.error || `${direction === "undo" ? "Nichts rückgängig zu machen" : "Nichts zu wiederholen"}.`);
     return;
   }
   steps = r.steps;
@@ -2151,7 +2272,7 @@ async function commitMarker(id, at, angle) {
   const r = await window.bsr.moveMarker(id, at, angle);
 
   if (!r || !r.ok) {
-    showNotice((r && r.error) || 'Could not move the marker.');
+    showNotice((r && r.error) || 'Marker konnte nicht verschoben werden.');
     if (step) placeIndicator(step);        // undo the live preview
     return;
   }
@@ -2169,7 +2290,7 @@ async function hideMarker(id, hidden) {
   const step = steps.find((s) => s.id === id);
   const r = await window.bsr.hideMarker(id, hidden);
   if (!r || !r.ok) {
-    showNotice((r && r.error) || 'Could not change the marker.');
+    showNotice((r && r.error) || 'Marker konnte nicht geändert werden.');
     return;
   }
   if (step) {
@@ -2226,7 +2347,7 @@ window.addEventListener('mouseup', async () => {
   const step = steps.find((s) => s.id === turn.id);
   const r = await window.bsr.turnMarker(turn.id, turn.angle);
   if (!r || !r.ok) {
-    showNotice((r && r.error) || 'Could not turn the marker.');
+    showNotice((r && r.error) || 'Marker konnte nicht gedreht werden.');
     if (step) placeIndicator(step);
     return;
   }
@@ -2431,9 +2552,9 @@ function showContext(x, y, items) {
 
 /** The two that belong on every menu, because they always apply. */
 const historyItems = () => [
-  { label: 'Undo', key: 'Ctrl+Z', enabled: historyDepth.undo > 0,
+  { label: 'Rückgängig', key: 'Ctrl+Z', enabled: historyDepth.undo > 0,
     run: () => undoOnce() },
-  { label: 'Redo', key: 'Ctrl+Y', enabled: historyDepth.redo > 0,
+  { label: 'Wiederherstellen', key: 'Ctrl+Y', enabled: historyDepth.redo > 0,
     run: () => redoOnce() },
 ];
 
@@ -2459,24 +2580,24 @@ el.list.addEventListener('contextmenu', (e) => {
   showContext(e.clientX, e.clientY, [
     ...historyItems(),
     null,
-    ...addMenuItems(id).map((item) => ({ ...item, label: `Add: ${item.label}` })),
+    ...addMenuItems(id).map((item) => ({ ...item, label: `Hinzufügen: ${item.label}` })),
     null,
-    { label: 'Re-record this step',
+    { label: 'Schritt erneut aufnehmen',
       // Re-recording captures a window again, so it needs one: that rules out
       // headings, notes and photographs without naming any of them.
       enabled: BsrSections.isStep(step) && Boolean(step.window),
       run: () => { select(id); rerecordSelected(); } },
     // For when the program is not here to re-record: any picture will do.
-    { label: 'Replace picture from a file\u2026',
+    { label: 'Bild durch Datei ersetzen…',
       enabled: Boolean(step.screenshot),
       run: () => replacePicture(id, 'file') },
-    { label: 'Replace picture from the clipboard',
+    { label: 'Bild aus Zwischenablage ersetzen',
       enabled: Boolean(step.screenshot),
       run: () => replacePicture(id, 'clipboard') },
     null,
-    { label: step.excluded ? 'Include in the guide' : 'Leave out of the guide',
+    { label: step.excluded ? 'In Anleitung aufnehmen' : 'Aus Anleitung ausschließen',
       run: () => setExcluded([...marked], !step.excluded) },
-    { label: many ? `Delete ${marked.size} steps` : 'Delete step', key: deleteKeyLabel(),
+    { label: many ? `${marked.size} Schritte löschen` : 'Schritt löschen', key: deleteKeyLabel(),
       run: () => deleteSelection() },
   ]);
 });
@@ -2556,25 +2677,25 @@ el.wrap.addEventListener('contextmenu', (e) => {
     null,
     ...(hitMark ? [
       ...(hitMark.tool === 'text'
-        ? [{ label: BsrAnnotate.isTextBox(hitMark) ? 'Edit this text' : 'Edit this label',
+        ? [{ label: BsrAnnotate.isTextBox(hitMark) ? 'Text bearbeiten' : 'Beschriftung bearbeiten',
              run: () => openLabel(0, 0, hitMark) }]
         : []),
       // One item instead of four. Four colours, a delete and four things about
       // the click marker made an eleven-line menu in which the two arrows -
       // the drawn one and the recorded one - were five lines apart and read
       // identically.
-      { label: 'Change colour',
+      { label: 'Farbe ändern',
         items: palette().map((c) => ({
           label: c.name,
           swatch: c.value,
           chosen: c.id === hitMark.colour,
           run: () => commitMarks(step, recoloured(c.id)),
         })) },
-      { label: `Delete this ${hitName}`, key: 'Del',
+      { label: `${hitName} löschen`, key: 'Del',
         run: () => commitMarks(step, withoutHit()) },
       null,
     ] : []),
-    { label: moved || !at ? 'Move the marker here' : 'Put a marker here',
+    { label: moved || !at ? 'Marker hierher verschieben' : 'Marker hier setzen',
       enabled: Boolean(step) && Boolean(at),
       run: () => {
         // Placing one on a step whose marker is hidden would put it somewhere
@@ -2586,12 +2707,12 @@ el.wrap.addEventListener('contextmenu', (e) => {
     // These are the three that are used once in a recording if at all, and
     // they were taking three of the eleven lines somebody read every time they
     // right-clicked to delete a box.
-    { label: 'The click marker', items: [
-      { label: hidden ? 'Show the marker on this step'
-                      : 'Hide the marker on this step',
+    { label: 'Klickmarker', items: [
+      { label: hidden ? 'Marker für diesen Schritt anzeigen'
+                      : 'Markierung bei diesem Schritt ausblenden',
         enabled: Boolean(step),
         run: () => hideMarker(step.id, !hidden) },
-      { label: 'Point the arrow the way it chooses',
+      { label: 'Pfeil automatisch ausrichten',
         enabled: Boolean(step) && Number.isFinite(step.markerAngle),
         run: () => window.bsr.turnMarker(step.id, null).then((r) => {
           if (r && r.ok) {
@@ -2600,7 +2721,7 @@ el.wrap.addEventListener('contextmenu', (e) => {
             placeIndicator(step);
           }
         }) },
-      { label: 'Put the marker back where it was recorded',
+      { label: 'Marker auf ursprüngliche Position zurücksetzen',
         enabled: moved,
         run: () => commitMarker(step.id, null) },
     ] },
@@ -2640,8 +2761,8 @@ function paintFindCount() {
   const rows = hits.length;
   const total = hits.reduce((n, h) => n + h.count, 0);
   el.findCount.textContent = rows
-    ? `${total} in ${rows} step${rows === 1 ? '' : 's'}`
-    : 'none';
+    ? `${total} in ${rows} Schritt${rows === 1 ? '' : 'en'}`
+    : 'Keine Treffer';
   el.findGo.disabled = rows === 0;
 }
 
@@ -2670,7 +2791,7 @@ el.findGo.addEventListener('click', async () => {
   if (!q) return;
 
   const r = await window.bsr.replaceAll(q, el.findReplacement.value, findOptions());
-  if (!r || !r.ok) { showNotice((r && r.error) || 'Could not replace.'); return; }
+  if (!r || !r.ok) { showNotice((r && r.error) || 'Ersetzen fehlgeschlagen.'); return; }
 
   if (r.steps) steps = r.steps;
   renderList();
@@ -2724,12 +2845,12 @@ function renderScopeList(windows) {
     el.scopeList.append(label);
   };
 
-  row('', 'Everything', 'Every application on screen', scopeChoice.pids.length === 0);
+  row('', 'Alles', 'Alle Anwendungen auf dem Bildschirm', scopeChoice.pids.length === 0);
 
   if (!windows.length) {
     const empty = document.createElement('div');
     empty.className = 'scope-empty';
-    empty.textContent = 'No other windows found.';
+    empty.textContent = 'Keine weiteren Fenster gefunden.';
     el.scopeList.append(empty);
     return;
   }
@@ -2750,7 +2871,7 @@ async function openScope() {
   el.scopeList.replaceChildren();
   const loading = document.createElement('div');
   loading.className = 'scope-empty';
-  loading.textContent = 'Looking for open windows…';
+  loading.textContent = 'Offene Fenster werden gesucht…';
   el.scopeList.append(loading);
   el.scopeDlg.showModal();
 
@@ -2774,7 +2895,7 @@ el.scopeGo.addEventListener('click', async () => {
   }
 
   await window.bsr.setScope(scopeChoice.pids, scopeChoice.label);
-  el.scopeBtn.textContent = `Capture: ${scopeChoice.label}`;
+  el.scopeBtn.textContent = `Aufnahme: ${scopeChoice.label === 'Everything' ? 'Alles' : scopeChoice.label}`;
   el.scopeDlg.close();
 });
 
@@ -2808,15 +2929,15 @@ window.bsr.onHotkey(({ action, session, error }) => {
   else if (action === 'stopped') recordingFinished();
   else if (action === 'started' && session) {
     recordingBegan(session);
-    showNotice(`Recording ${session.scope}. Press the same key to pause, `
-             + 'and the stop key to finish.');
+    showNotice(`Aufnahme: ${session.scope === 'Everything' ? 'Alles' : session.scope}. Drücke dieselbe Taste zum Pausieren `
+             + 'und die Stopp-Taste zum Beenden.');
   } else if (action === 'idle') {
     // The report that started this: a hotkey that does nothing is
     // indistinguishable from a hotkey that is not working.
-    showNotice('Nothing is being recorded. Press the pause key, or Start '
-             + 'recording, to begin one.');
+    showNotice('Keine laufende Aufnahme. Drücke die Pausen-Taste oder Aufnahme '
+             + 'starten, um zu beginnen.');
   } else if (action === 'failed') {
-    showNotice(error || 'Could not start recording.');
+    showNotice(error || 'Aufnahme konnte nicht gestartet werden.');
   }
 });
 
@@ -2834,7 +2955,7 @@ let armedTool = null;
 // Crop were missing: they armed correctly and looked exactly like they had not,
 // which as icons rather than words would be the only clue there is.
 const TOOL_BUTTONS = () => ({
-  blur: el.blur, box: el.box, ellipse: el.ellipse,
+  blur: el.blur, pixelate: el.pixelate, box: el.box, ellipse: el.ellipse,
   arrow: el.arrow, highlight: el.highlight, text: el.textTool, crop: el.crop,
 });
 
@@ -2881,7 +3002,7 @@ function showPreview(on) {
  */
 function previewDrag(from, to) {
   const rectTools = armedTool === 'box' || armedTool === 'highlight'
-                 || armedTool === 'blur' || armedTool === 'crop' || armedTool === 'text';
+                 || armedTool === 'blur' || armedTool === 'pixelate' || armedTool === 'crop' || armedTool === 'text';
   // The single owner of which of the two is on screen. Nothing else may set
   // these: the version that shipped had the mousedown handler re-showing the
   // rectangle straight afterwards, so a circle drag previewed a box.
@@ -2934,8 +3055,8 @@ let dragStart = null;
 // may not exist. It is also the only way to move a label after placing it: the
 // alternative was deleting it and typing it again.
 
-const MARK_NAMES = { box: 'Box', ellipse: 'Circle', arrow: 'Arrow',
-                     highlight: 'Highlight', text: 'Label' };
+const MARK_NAMES = { box: 'Rechteck', ellipse: 'Kreis', arrow: 'Pfeil',
+                     highlight: 'Hervorheben', text: 'Beschriftung' };
 
 let selectedMarkId = null;
 let markMove = null;
@@ -2954,8 +3075,8 @@ function paintMarkBar() {
     return;
   }
 
-  el.markKind.textContent = BsrAnnotate.isTextBox(mark) ? 'Text box'
-    : (MARK_NAMES[mark.tool] || 'Mark');
+  el.markKind.textContent = BsrAnnotate.isTextBox(mark) ? 'Textfeld'
+    : (MARK_NAMES[mark.tool] || 'Markierung');
 
   // A highlight keeps the highlighter's own colours: they mean something in
   // the key at the front of the guide, and offering the shape palette here
@@ -2999,10 +3120,10 @@ function paintMarkBar() {
   // What can be done to THIS mark. "Drag it to move it", over an arrow with a
   // handle on each end, describes the one thing the strip used to be able to
   // say rather than what is on the screen.
-  const HINTS = { arrow: 'Drag an end to aim it - Shift snaps the angle',
-                  text: 'Drag it to move it - double-click to edit' };
-  el.markHint.textContent = box ? 'Drag a corner to resize - double-click to edit'
-    : (HINTS[mark.tool] || 'Drag a corner to resize it');
+  const HINTS = { arrow: 'Ende zum Ausrichten ziehen – Umschalt rastet den Winkel ein',
+                  text: 'Ziehen zum Verschieben – Doppelklick zum Bearbeiten' };
+  el.markHint.textContent = box ? 'Ecke ziehen zur Größenänderung – Doppelklick zum Bearbeiten'
+    : (HINTS[mark.tool] || 'Ecke ziehen zur Größenänderung');
 
   el.markBar.hidden = false;
 
@@ -3400,7 +3521,7 @@ function openLabel(clientX, clientY, editing = null, drawn = null) {
     box.style.fontSize = `${Math.max(9, font)}px`;
     box.style.padding = `${Math.round(font * 0.4)}px`;
     box.style.background = `rgba(${rgb}, ${Math.max(card.opacity, 0.35)})`;
-    box.setAttribute('aria-label', 'Text box');
+    box.setAttribute('aria-label', 'Textfeld');
   } else {
     // Roughly the size it will end up, so what is typed looks like what appears.
     const scale = el.shot.naturalWidth ? shot.width / el.shot.naturalWidth : 1;
@@ -3416,7 +3537,7 @@ function openLabel(clientX, clientY, editing = null, drawn = null) {
     box.style.fontSize = `${Math.max(11, Math.round(size))}px`;
     box.style.padding = '';
     box.style.background = '';
-    box.setAttribute('aria-label', 'Label text');
+    box.setAttribute('aria-label', 'Beschriftungstext');
   }
   box.style.height = '';
   box.hidden = false;
@@ -3596,6 +3717,7 @@ el.wrap.addEventListener('mousedown', (e) => {
   // draws a box for the words to wrap inside. Which of the two is decided when
   // the mouse is let go.
   const r = el.shot.getBoundingClientRect();
+  if (armedTool === 'pixelate' && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return;
   dragStart = { x: e.clientX - r.left, y: e.clientY - r.top };
   Object.assign(el.selection.style, { left: `${dragStart.x}px`, top: `${dragStart.y}px`,
                                       width: '0px', height: '0px' });
@@ -3681,7 +3803,7 @@ async function applyCrop(sel, displayedWidth) {
   if (!step) return;
 
   const dataUrl = await window.bsr.shotData(step.screenshot);
-  if (!dataUrl) { showNotice('Could not read the screenshot.'); return; }
+  if (!dataUrl) { showNotice('Screenshot konnte nicht gelesen werden.'); return; }
 
   const img = new Image();
   await new Promise((resolve, reject) => {
@@ -3707,8 +3829,8 @@ async function applyCrop(sel, displayedWidth) {
   // The marker the step actually shows, which is the dragged one where there
   // is one. Asking about the recorded click would warn about the wrong thing.
   if (BsrCrop.losesAnyMarker(step, rect, image)) {
-    const ok = confirm('The marker on this step is outside that region, so the '
-      + 'step will have no marker on it. Crop anyway?');
+    const ok = confirm('Der Klickmarker liegt außerhalb des gewählten Bereichs. '
+      + 'Der Schritt wird keinen Marker mehr enthalten. Trotzdem zuschneiden?');
     if (!ok) return;
   }
 
@@ -3720,7 +3842,7 @@ async function applyCrop(sel, displayedWidth) {
 
   const r = await window.bsr.cropStep(step.id, canvas.toDataURL('image/png'),
                                       rect, image);
-  if (!r || !r.ok) { showNotice((r && r.error) || 'Could not crop that step.'); return; }
+  if (!r || !r.ok) { showNotice((r && r.error) || 'Schritt konnte nicht zugeschnitten werden.'); return; }
 
   steps[steps.indexOf(step)] = r.step;
   armTool('crop');       // one crop at a time, so the next drag is deliberate
@@ -3750,7 +3872,7 @@ function markFromDrag(tool, { sel, from, to }, displayedWidth, displayedHeight) 
 async function commitMarks(step, marks) {
   const r = await window.bsr.setMarks(step.id, marks);
   if (!r || !r.ok) {
-    showNotice((r && r.error) || 'Could not change the marks.');
+    showNotice((r && r.error) || 'Markierungen konnten nicht geändert werden.');
     placeMarks(step);
     return false;
   }
@@ -3770,7 +3892,7 @@ async function applyMark(tool, drag, displayedWidth, displayedHeight) {
   // A box, a ring, an arrow or a highlight is DATA now: it can be deleted,
   // recoloured or moved afterwards, and it is burned into the pixels only on
   // the way into a document that cannot layer anything over a picture.
-  if (tool !== 'blur') {
+  if (tool !== 'blur' && tool !== 'pixelate') {
     const mark = markFromDrag(tool, drag, displayedWidth, displayedHeight);
     await commitMarks(step, [...(step.marks || []), mark]);
     return;
@@ -3778,15 +3900,15 @@ async function applyMark(tool, drag, displayedWidth, displayedHeight) {
 
   // Blur is the exception, and always will be. It destroys the pixels on
   // purpose: a redacted guide whose screenshot still holds the data is a lie.
-  await applyPixels(tool, drag, displayedWidth);
+  await applyPixels(tool, drag, displayedWidth, displayedHeight);
 }
 
-async function applyPixels(tool, { sel, from, to }, displayedWidth) {
+async function applyPixels(tool, { sel, from, to }, displayedWidth, displayedHeight) {
   const step = steps.find((s) => s.id === selectedId);
   if (!step) return;
 
   const dataUrl = await window.bsr.shotData(step.screenshot);
-  if (!dataUrl) { showNotice('Could not read the screenshot.'); return; }
+  if (!dataUrl) { showNotice('Screenshot konnte nicht gelesen werden.'); return; }
 
   const img = new Image();
   await new Promise((resolve, reject) => {
@@ -3806,7 +3928,15 @@ async function applyPixels(tool, { sel, from, to }, displayedWidth) {
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0);
 
-  if (tool === 'blur') {
+  if (tool === 'pixelate') {
+    // Use outward rounding and clamp to the actual screenshot dimensions.
+    const rect = BsrPixelate.bounds(sel, displayedWidth, displayedHeight,
+                                     img.naturalWidth, img.naturalHeight);
+    if (!rect) return;
+    const pixels = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
+    BsrPixelate.mosaic(pixels.data, rect.w, rect.h);
+    ctx.putImageData(pixels, rect.x, rect.y);
+  } else if (tool === 'blur') {
     // Pixelate first, then blur the pixelated block. Blur alone can leave
     // enough structure to read short text back; downsampling actually
     // discards it.
@@ -3838,13 +3968,15 @@ async function applyPixels(tool, { sel, from, to }, displayedWidth) {
     r = await window.bsr.redactStep(step.id, out, tool,
                                     tool === 'highlight' ? highlightId : '');
   } catch (err) {
-    showNotice(`Could not mark that area: ${err.message}`);
+    console.error(err);
+    showNotice('Bereich konnte nicht markiert werden. Details siehe Konsole.');
     return;
   }
   if (!r.ok) { showNotice(r.error); return; }
 
   steps[steps.indexOf(step)] = r.step;
   select(step.id);
+  if (tool === 'pixelate') showNotice('Pixelmaske gespeichert. Prüfe auch andere Schritte und den Beschreibungstext auf vertrauliche Daten.');
 }
 
 // ---- export -------------------------------------------------------------------
@@ -3852,21 +3984,17 @@ async function applyPixels(tool, { sel, from, to }, displayedWidth) {
 /** Opens the export dialog. A function, so the finished bar calls it directly. */
 async function openExport() {
   if (!steps.length) {
-    showNotice('There is nothing to export yet. Open a recording, or make one, first.');
+    showNotice('Noch nichts zum Exportieren vorhanden. Öffne oder erstelle zuerst eine Aufnahme.');
     return;
   }
-  if (!el.expTitle.value) el.expTitle.value = el.sessionName.value || 'Recorded steps';
+  if (!el.expTitle.value) el.expTitle.value = el.sessionName.value || 'Aufgezeichnete Schritte';
 
   // Say what will happen to THIS recording, not what usually happens: an
   // evidence record is deliberately not rewritten into instructions.
   const s = await window.bsr.getSession();
   el.expNote.textContent = s.purpose === 'evidence'
-    ? 'This is an evidence record, so wording stays in the past tense — "Clicked '
-      + 'the Save button", describing what was done. Wording you edited yourself '
-      + 'is left exactly as written.'
-    : 'Descriptions are rewritten as instructions ("Click Save" rather than '
-      + '"Clicked the Save button"). Wording you edited yourself is left exactly '
-      + 'as written.';
+    ? 'Nachweisprotokoll: Die Beschreibungen geben die ausgeführten Handlungen wieder. Selbst bearbeitete Texte bleiben unverändert.'
+    : 'Beschreibungen werden als Handlungsanweisungen formuliert. Selbst bearbeitete Texte bleiben unverändert.';
 
   el.exportDlg.showModal();
 }
@@ -3879,7 +4007,7 @@ el.expGo.addEventListener('click', async () => {
   el.exportDlg.close();
   // A large recording spends several seconds re-encoding screenshots before the
   // save dialog appears. Without this the window simply looks frozen.
-  el.saveState.textContent = 'Exporting…';
+  el.saveState.textContent = 'Wird exportiert…';
   // One at a time: a second click during a slow export started a second one.
   el.exportBtn.disabled = true;
   el.finishedExport.disabled = true;
@@ -3895,10 +4023,10 @@ el.expGo.addEventListener('click', async () => {
     // Cleared: "Exporting…" used to stay in the footer after the export failed,
     // behind a blocking box carrying the operating system's own error text.
     el.saveState.textContent = '';
-    showNotice(r.error || 'The guide could not be exported.');
+    showNotice(r.error || 'Anleitung konnte nicht exportiert werden.');
     return;
   }
-  el.saveState.textContent = `Exported to ${r.file}`;
+  el.saveState.textContent = `Exportiert nach ${r.file}`;
   // Where it went, and the two things anyone does next with a file they just
   // made. The footer's path was plain text, and its Show in Explorer opened the
   // recording's folder rather than the export's. No Settings link: most export
@@ -3906,10 +4034,10 @@ el.expGo.addEventListener('click', async () => {
   // Settings, and a link beside them sent people looking for a setting that is
   // not there.
   const name = String(r.file).split(/[\\/]/).pop();
-  showNotice(r.warning ? `Exported ${name}. ${r.warning}` : `Exported ${name}.`, {
+  showNotice(r.warning ? `Exportiert: ${name}. ${r.warning}` : `Exportiert: ${name}.`, {
     actions: [
-      { label: 'Open', run: () => window.bsr.showExport('open') },
-      { label: 'Show in folder', run: () => window.bsr.showExport('folder') },
+      { label: 'Öffnen', run: () => window.bsr.showExport('open') },
+      { label: 'Im Ordner anzeigen', run: () => window.bsr.showExport('folder') },
     ],
   });
 });
@@ -3946,7 +4074,7 @@ function paintSettings(v) {
   el.scale.value = Math.round(v.imageScale * 100);
   el.scaleVal.textContent = `${Math.round(v.imageScale * 100)}%`;
   // Quality only means anything for a lossy format.
-  el.qualityField.style.display = v.imageFormat === 'jpeg' ? 'flex' : 'none';
+  el.qualityField.style.display = v.imageFormat === 'jpeg' ? 'flex' : 'Keine Treffer';
 }
 
 /**
@@ -3963,7 +4091,7 @@ const baseName = (p) => (p || '').split(/[\\/]/).pop();
  * that would actually be used.
  *
  * The dropdown used to say "choose one in Settings" whenever nothing had been
- * chosen, which was untrue: a Word template ships with the app and is used when
+ * chosen, which was untrue: a Word template mitgeliefert and is used when
  * nothing else is set. Saying otherwise sent people looking for a file they did
  * not need.
  */
@@ -3981,14 +4109,14 @@ async function paintTemplates(chosenPath) {
     for (const t of templates) {
       const o = document.createElement('option');
       o.value = t.path;
-      o.textContent = t.origin === 'builtin' ? `${t.name} — ships with the app` : t.name;
+      o.textContent = t.origin === 'builtin' ? `${t.name} — mitgeliefert` : t.name;
       el.templateList.append(o);
     }
     // A file chosen with the browser may sit outside both folders.
     if (chosenPath && !templates.some((t) => t.path === chosenPath)) {
       const o = document.createElement('option');
       o.value = chosenPath;
-      o.textContent = `${baseName(chosenPath)} — your own file`;
+      o.textContent = `${baseName(chosenPath)} — eigene Datei`;
       el.templateList.append(o);
     }
     el.templateList.value = effective.path || '';
@@ -3997,10 +4125,10 @@ async function paintTemplates(chosenPath) {
   const name = baseName(effective.path);
   const mine = effective.chosen;
   el.optTemplate.textContent = !name
-    ? 'Word, or your own template — none available'
+    ? 'Word oder eigene Vorlage – keine verfügbar'
     : /\.docx$/i.test(name)
-      ? `Word (.docx) — into ${mine ? 'your template' : 'the built-in SOP template'}: ${name}`
-      : `${mine ? 'Your own template' : 'The built-in template'} — ${name}`;
+      ? `Word (.docx) – in ${mine ? 'deine Vorlage' : 'die integrierte SOP-Vorlage'}: ${name}`
+      : `${mine ? 'Deine eigene Vorlage' : 'Die integrierte Vorlage'} — ${name}`;
 }
 
 /**
@@ -4032,7 +4160,7 @@ function paintLegendMeanings(values) {
     input.type = 'text';
     input.id = `mean-${hue.id}`;
     input.value = meanings[hue.id] || '';
-    input.placeholder = 'what this colour means';
+    input.placeholder = 'Bedeutung dieser Farbe';
     input.addEventListener('change', async () => {
       const next = { ...(values.highlightMeanings || {}), [hue.id]: input.value.trim() };
       await window.bsr.setSettings({ highlightMeanings: next });
@@ -4068,7 +4196,7 @@ async function paintBuild() {
     warn.className = 'stale';
     // Says what to do, not what was compared. The check is the engine against
     // its own source, so the app being newer is not the point.
-    warn.textContent = ' — capture engine needs rebuilding';
+    warn.textContent = ' – Aufnahmekomponente muss neu erstellt werden';
     el.build.append(warn);
   }
 }
@@ -4173,9 +4301,9 @@ el.templatePick.addEventListener('click', async () => {
   // Say what the template declares, so a typo in a hook name is visible now
   // rather than as a gap in a finished document.
   const i = r.inspection || {};
-  const bits = [`${(i.hooks || []).length} hooks`];
-  if ((i.loops || []).length) bits.push(`${i.loops.length} repeating block(s)`);
-  if ((i.unpaired || []).length) bits.push(`unpaired: ${i.unpaired.join(', ')}`);
+  const bits = [`${(i.hooks || []).length} Platzhalter`];
+  if ((i.loops || []).length) bits.push(`${i.loops.length} Wiederholungsblöcke`);
+  if ((i.unpaired || []).length) bits.push(`Nicht geschlossen: ${i.unpaired.join(', ')}`);
   el.templateInfo.textContent = bits.join(' · ');
 });
 
@@ -4187,11 +4315,11 @@ el.templateCopy.addEventListener('click', async () => {
 
   paintSettings(r.values);
   showNotice(r.opened
-    ? `Copied to your templates folder and opened for editing. It is now the `
-      + `template exports use. Keep the {{…}} markers — that is where the `
-      + `recording goes.`
-    : `Copied to ${r.path}, and it is now the template exports use. Open it `
-      + `yourself to edit — this machine had nothing registered to open it.`);
+    ? `In deinen Vorlagenordner kopiert und zur Bearbeitung geöffnet. Sie ist jetzt die `
+      + `Exportvorlage. Behalte die {{…}}-Platzhalter – dort werden die `
+      + `Aufnahmedaten eingefügt.`
+    : `Nach ${r.path} kopiert und als Exportvorlage festgelegt. Öffne sie `
+      + `zur Bearbeitung selbst – auf diesem Rechner ist keine passende Anwendung zugeordnet.`);
 });
 
 el.templateFolder.addEventListener('click', () => window.bsr.revealTemplates());
@@ -4225,5 +4353,5 @@ refreshShortcuts();
 renderLibrary();
 window.bsr.getScope().then((s) => {
   scopeChoice = s;
-  el.scopeBtn.textContent = `Capture: ${s.label}`;
+  el.scopeBtn.textContent = `Aufnahme: ${s.label === 'Everything' ? 'Alles' : s.label}`;
 });

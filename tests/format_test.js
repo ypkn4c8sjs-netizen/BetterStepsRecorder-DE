@@ -50,12 +50,12 @@ console.log('\nand what it says when it will not:');
   const why = format.refusal({ v: format.CURRENT + 5 });
   check('it names the version found', why.includes(String(format.CURRENT + 5)));
   check('and the version it reads', why.includes(String(format.CURRENT)));
-  check('it says the recording was left alone', /left alone/.test(why));
+  check('it says the recording was left alone', /unverändert/.test(why));
   // "Cannot open this recording", with no reason, is the kind of message that
   // makes somebody delete the thing.
-  check('and what to do about it', /Update Steps Recorder/.test(why));
+  check('and what to do about it', /Aktualisiere Steps Recorder/.test(why));
   check('an unreadable version is described rather than printed',
-        format.refusal({ v: {} }).includes('an unknown version'));
+        format.refusal({ v: {} }).includes('eine unbekannte Version'));
 }
 
 console.log('\nopening one, for real:');
@@ -79,7 +79,7 @@ console.log('\nopening one, for real:');
           steps: [{ id: 'a', action: 'somethingNew' }] });
   const future = Session.load(dir);
   check('one from a newer version is refused', Boolean(future.unreadable));
-  check('with the reason, not an exception', /newer version/.test(future.unreadable));
+  check('with the reason, not an exception', /neueren Version/.test(future.unreadable));
   // The whole point: nothing from it is adopted, so nothing can be written
   // back over it.
   check('and none of it is taken in', future.steps.length === 0);

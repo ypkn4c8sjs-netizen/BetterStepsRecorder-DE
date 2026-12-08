@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const { systemProblem } = require('../ui/src/main/messages');
+assert.equal(systemProblem({code:'EACCES'}), 'Zugriff verweigert.');
+assert.equal(systemProblem({code:'ENOSPC'}), 'Datenträger voll.');
+assert.equal(systemProblem({message:'Access is denied'}), 'Zugriff verweigert.');
+assert.equal(systemProblem({message:'File not found'}), 'Datei oder Ordner nicht gefunden.');
+assert.equal(systemProblem({message:'Connection timed out'}), 'Zeitüberschreitung.');
+assert.equal(systemProblem({code:'toString',message:'unknown'}), 'Technischer Fehler. Details siehe Protokoll.');
+assert.equal(systemProblem(null), 'Technischer Fehler. Details siehe Protokoll.');
+console.log('7 passed, 0 failed');

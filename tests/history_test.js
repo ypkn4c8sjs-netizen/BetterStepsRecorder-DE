@@ -241,7 +241,7 @@ console.log('\nnothing is lost quietly:');
   t.push({ type: 'pixels', id: 'a', screenshot: 'steps/a.png', token: 'gone',
            state: { redacted: false, annotated: false, highlights: [], cropped: false } });
   const p = t.undo(s);
-  check('a missing original is explained, not thrown', p.ok === false && /no longer/.test(p.error));
+  check('a missing original is explained, not thrown', p.ok === false && /nicht mehr/.test(p.error));
 }
 
 console.log('\nthe stashed screenshots are freed:');
@@ -493,7 +493,7 @@ console.log('\nre-recording or replacing a picture can be undone:');
   gone.files['steps/9.png'] = 'now';
   const miss = applyEntry(gone, { type: 'restep', id: 'b', token: 'no-such-token',
                                   step: { id: 'b', text: 'Then', screenshot: 'steps/8.png' } });
-  check('an undo whose old picture is gone says so', !miss.ok && /no longer available/.test(miss.error));
+  check('an undo whose old picture is gone says so', !miss.ok && /nicht mehr verfügbar/.test(miss.error));
   check('and changes nothing', gone.steps[0].text === 'Now' && gone.files['steps/9.png'] === 'now');
 }
 

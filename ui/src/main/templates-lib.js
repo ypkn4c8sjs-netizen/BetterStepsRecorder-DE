@@ -1,3 +1,5 @@
+const { systemProblem } = require('./messages');
+const log = require('./log');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -101,7 +103,7 @@ function defaultFor(projectRoot, userDataPath, preferred = '') {
  */
 function duplicate(sourcePath, userDataPath, { label = 'My' } = {}) {
   if (!sourcePath || !fs.existsSync(sourcePath)) {
-    return { ok: false, error: 'That template is no longer where it was.' };
+    return { ok: false, error: 'Diese Vorlage befindet sich nicht mehr am ursprünglichen Speicherort.' };
   }
 
   const dir = userDir(userDataPath);
@@ -118,7 +120,8 @@ function duplicate(sourcePath, userDataPath, { label = 'My' } = {}) {
     fs.copyFileSync(sourcePath, target);
     return { ok: true, path: target };
   } catch (err) {
-    return { ok: false, error: `Could not copy the template: ${err.message}` };
+    log.error(err);
+    return { ok: false, error: `Vorlage konnte nicht kopiert werden: ${systemProblem(err)}` };
   }
 }
 

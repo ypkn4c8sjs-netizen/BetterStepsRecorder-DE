@@ -329,7 +329,7 @@ dialog h2 { margin: 0 0 16px; font-size: 15px; }
 .shot-wrap.selecting { cursor: crosshair; }
 .shot-wrap.selecting img { user-select: none; }
 
-#btn-blur.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#btn-blur.active, #btn-pixelate.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .note {
   color: var(--muted); font-size: 12px; line-height: 1.5;
@@ -1117,3 +1117,9 @@ body.steps-collapsed .steps-rail { display: flex; }
    320px first column beside nothing. */
 body.nothing-open main { grid-template-columns: 1fr; }
 body.nothing-open .steps { display: none; }
+
+/* Local dictation adds one control without taking space from the screenshot. */
+.detail-text-row { display: flex; align-items: center; gap: 8px; }
+.detail-text-row .detail-text { flex: 1; min-width: 0; }
+#dictation-text { width: 100%; box-sizing: border-box; resize: vertical; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; }
+#dictation-status { user-select: text; }

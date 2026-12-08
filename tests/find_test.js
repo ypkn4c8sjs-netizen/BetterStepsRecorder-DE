@@ -124,11 +124,11 @@ console.log('\nwhat the author is told:');
 {
   const steps = [step('a', 'Save Save'), step('b', 'Save')];
   check('occurrences and rows, not just rows',
-        f.describe(f.plan(steps, 'Save', 'Store')) === 'Replaced 3 occurrences in 2 steps.');
+        f.describe(f.plan(steps, 'Save', 'Store')) === '3 Treffer in 2 Schritten ersetzt.');
   check('singular reads properly',
         f.describe(f.plan([step('a', 'Save')], 'Save', 'Store'))
-        === 'Replaced 1 occurrence in 1 step.');
-  check('and nothing is said plainly', f.describe([]) === 'Nothing to replace.');
+        === '1 Treffer in 1 Schritt ersetzt.');
+  check('and nothing is said plainly', f.describe([]) === 'Nichts zu ersetzen.');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

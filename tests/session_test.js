@@ -415,7 +415,7 @@ console.log('\na recording whose details cannot be read:');
   check('it is flagged rather than opened as empty',
         Boolean(damaged.unreadable));
   check('and says what happened without blaming the reader',
-        /damaged|edited by hand/.test(damaged.unreadable || ''));
+        /beschädigt|manuell bearbeitet/.test(damaged.unreadable || ''));
   check('it claims no steps', damaged.steps.length === 0);
 
   // The guard that actually prevents the loss: every caller is meant to check

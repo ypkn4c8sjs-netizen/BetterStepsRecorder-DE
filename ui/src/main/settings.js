@@ -1,3 +1,5 @@
+const { systemProblem } = require('./messages');
+const log = require('./log');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -124,7 +126,8 @@ class Settings {
       fs.unlinkSync(probe);
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err.message };
+      log.error(err);
+      return { ok: false, error: systemProblem(err) };
     }
   }
 }

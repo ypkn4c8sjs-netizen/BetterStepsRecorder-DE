@@ -117,15 +117,15 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
   // A header in comments, because a fragment has nowhere else to say anything.
   // It survives being pasted, and it is the only place these two facts can be
   // put in front of the person who needs them.
-  out.push(`% ${escape(title)} - recorded with Steps Recorder.`);
+  out.push(`% ${escape(title)} - aufgezeichnet mit Steps Recorder.`);
   out.push('%');
 
   if (standalone) {
     // A document, not a fragment: it owns its class, its margins and its
     // packages, and there is nothing to paste it into.
-    out.push('% A COMPLETE DOCUMENT: it compiles on its own, with nothing around it.');
-    if (imageDir) out.push(`% Upload it together with ./${imageDir}/ - the pictures live there.`);
-    out.push('% In Overleaf, set this as the main document if the project has more than one.');
+    out.push('% VOLLSTÄNDIGES DOKUMENT: eigenständig kompilierbar.');
+    if (imageDir) out.push(`% Zusammen mit ./${imageDir}/ hochladen – dort liegen die Bilder.`);
+    out.push('% In Overleaf bei mehreren Dokumenten dieses als Hauptdokument festlegen.');
     out.push('');
     out.push('\\documentclass[11pt,a4paper]{article}');
     out.push('\\usepackage[T1]{fontenc}');
@@ -145,11 +145,11 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
     out.push('\\maketitle');
     out.push('');
   } else {
-    out.push('% A FRAGMENT: paste it into your document, inside \\begin{document}.');
-    out.push('% It declares no class and loads no packages - yours already has them.');
+    out.push('% FRAGMENT: in das Dokument einfügen, innerhalb von \\begin{document}.');
+    out.push('% Es definiert keine Klasse und lädt keine Pakete; diese stammen aus dem Hauptdokument.');
     out.push('%');
-    out.push('% Assumes \\usepackage{graphicx} in your preamble.');
-    if (imageDir) out.push(`% Screenshots are in ./${imageDir}/ - upload that folder too.`);
+    out.push('% Voraussetzung: \\usepackage{graphicx} in der Präambel.');
+    if (imageDir) out.push(`% Screenshots liegen in ./${imageDir}/ – diesen Ordner ebenfalls hochladen.`);
     if (inputName) {
       // The step everything else depends on, and the one nobody thinks to
       // mention. Watched for real: both files uploaded to Overleaf, graphicx
@@ -160,10 +160,10 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
       // Quoted when the name has a space in it: \input{my guide} is an error,
       // and the name comes from whatever the file was saved as.
       const called = /\s/.test(inputName) ? `"${inputName}"` : inputName;
-      out.push(`% To include it without pasting: \\input{${called}}`);
+      out.push(`% Einbinden ohne Kopieren: \\input{${called}}`);
     }
-    out.push('% Figures are floats [htbp]. To pin each one exactly where it appears,');
-    out.push('% add \\usepackage{float} to your preamble and change [htbp] to [H].');
+    out.push('% Abbildungen sind gleitend [htbp]. Für eine feste Position');
+    out.push('% add \\usepackage{float} in die Präambel aufnehmen und [htbp] durch [H] ersetzen.');
     out.push('');
 
     // The procedure is a subsection of somebody else's document, and its label
@@ -176,7 +176,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
   }
 
   if (legend.length) {
-    out.push('\\noindent\\textbf{What the highlighting means}');
+    out.push('\\noindent\\textbf{Bedeutung der Hervorhebungen}');
     out.push('\\begin{itemize}');
     for (const line of legendLines(legend)) out.push(`  \\item ${escape(line)}`);
     out.push('\\end{itemize}');
@@ -247,7 +247,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
       // like the document has a fault in it. The title and the number are what
       // a List of Figures entry and a "see Figure 12" need in order to be
       // worth anything.
-      out.push(`    \\caption{${escape(title)}, step ${n}}`);
+      out.push(`    \\caption{${escape(title)}, Schritt ${n}}`);
       out.push(`    \\label{fig:${slug}-${n}}`);
       out.push('  \\end{figure}');
     }

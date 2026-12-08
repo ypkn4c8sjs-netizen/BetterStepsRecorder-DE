@@ -15,8 +15,15 @@ contextBridge.exposeInMainWorld('bsr', {
   stopRecording: () => ipcRenderer.invoke('recording:stop'),
   restoreWindow: () => ipcRenderer.invoke('ui:restore'),
 
+  startDictation: () => ipcRenderer.invoke('dictation:start'),
+  stopDictation: () => ipcRenderer.invoke('dictation:stop'),
+  cancelDictation: () => ipcRenderer.invoke('dictation:cancel'),
+  onDictationReady: (fn) => ipcRenderer.on('dictation:ready', () => fn()),
   getSession: () => ipcRenderer.invoke('session:get'),
   openSession: () => ipcRenderer.invoke('session:open'),
+  saveProject: (as) => ipcRenderer.invoke('project:save',{as}),
+  openProject: () => ipcRenderer.invoke('project:open'),
+  mergeProject: (afterId,replaceIds) => ipcRenderer.invoke('project:merge',{afterId,replaceIds}),
 
   updateStep: (id, patch) => ipcRenderer.invoke('step:update', { id, patch }),
   addNote: (text, afterId) => ipcRenderer.invoke('step:addNote', { text, afterId }),

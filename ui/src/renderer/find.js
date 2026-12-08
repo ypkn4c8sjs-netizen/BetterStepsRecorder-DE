@@ -99,11 +99,11 @@
   /** A sentence for the author: what happened, in rows and occurrences. */
   function describe(changes) {
     const rows = changes.length;
-    if (!rows) return 'Nothing to replace.';
+    if (!rows) return 'Nichts zu ersetzen.';
     const hits = changes.reduce((n, c) => n + c.count, 0);
-    const h = `${hits} occurrence${hits === 1 ? '' : 's'}`;
-    const r = `${rows} step${rows === 1 ? '' : 's'}`;
-    return `Replaced ${h} in ${r}.`;
+    const h = `${hits} Treffer`;
+    const r = `${rows} Schritt${rows === 1 ? '' : 'en'}`;
+    return `${h} in ${r} ersetzt.`;
   }
 
   return { escape, pattern, countIn, matches, replaced, plan, describe };

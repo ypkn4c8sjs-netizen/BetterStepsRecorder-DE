@@ -39,7 +39,7 @@ const LOOPS = [
 /** Used when a loop block carries no {{placeholders}} of its own. */
 const DEFAULT_ROW = {
   steps: '{{number}}. {{description}}\n\n{{image_block}}\n',
-  gallery: '**Step {{number}}** - {{description}}\n\n{{image_block}}\n',
+  gallery: '**Schritt {{number}}** - {{description}}\n\n{{image_block}}\n',
 };
 
 const oneLine = (v) => String(v ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -61,17 +61,17 @@ function redactionSummary(allSteps) {
 
   const parts = [];
   parts.push(passwords
-    ? `${passwords} password entr${passwords === 1 ? 'y' : 'ies'} recorded without their contents`
-    : 'no password fields were typed into during this recording');
-  if (masked) parts.push(`${masked} typed value(s) masked as card or national-insurance shaped`);
+    ? `${passwords} Passworteingabe(n) ohne Inhalt aufgezeichnet`
+    : 'Keine Eingaben in Passwortfelder während dieser Aufnahme');
+  if (masked) parts.push(`${masked} Eingabewert(e) im Karten- oder Sozialversicherungsnummernformat maskiert`);
   parts.push(blurred
-    ? `${blurred} screenshot(s) had regions blurred by the author`
-    : 'no screenshot regions were blurred by the author');
+    ? `${blurred} Screenshot(s) mit unkenntlich gemachten Bereichen`
+    : 'Keine Screenshotbereiche wurden unkenntlich gemacht');
   // A cropped screenshot is not the frame that was captured. Saying so is the
   // same honesty as not overclaiming a redaction: a reader comparing the
   // document to the system should know the pictures were trimmed.
-  if (cropped) parts.push(`${cropped} screenshot(s) were cropped by the author`);
-  if (excluded) parts.push(`${excluded} step(s) were excluded from this document`);
+  if (cropped) parts.push(`${cropped} Screenshot(s) wurden zugeschnitten`);
+  if (excluded) parts.push(`${excluded} Schritt(e) wurden aus diesem Dokument ausgeschlossen`);
 
   return parts.join('; ') + '.';
 }
@@ -96,11 +96,11 @@ function docId(session, when) {
 function buildValues(session, steps, allSteps, opts) {
   const when = new Date();
   return {
-    INJECT_TITLE: opts.title || session.name || 'Recorded procedure',
+    INJECT_TITLE: opts.title || session.name || 'Aufgezeichnete Arbeitsanweisung',
     INJECT_DOC_ID: opts.docId || docId(session, when),
     INJECT_TIMESTAMP: when.toISOString(),
     INJECT_DATE: when.toISOString().slice(0, 10),
-    INJECT_TARGET_APP: dominantApp(steps) || 'Not recorded',
+    INJECT_TARGET_APP: dominantApp(steps) || 'Nicht aufgezeichnet',
     INJECT_USER_ID: opts.userId || os.userInfo().username,
     INJECT_OS_ENVIRONMENT: `${os.type()} ${os.release()}`,
     INJECT_STEP_COUNT: String(sections.countSteps(steps)),
@@ -155,7 +155,7 @@ function stepVars(step, number, imageDir, voice = 'imperative', describe = null,
     image: rel,
     // Ready-made Markdown, so a template author does not have to know whether a
     // given step has a screenshot at all.
-    image_block: rel ? `![Step ${number}](${rel})` : '',
+    image_block: rel ? `![Schritt ${number}](${rel})` : '',
     // Ready-made Markdown for the row's text, in the same spirit as
     // image_block: a template's loop body is one string for every row and the
     // engine has no conditionals, so without this a heading comes out as

@@ -93,8 +93,8 @@ function prepare(files, { sizeOf = sizeOnDisk, transcode = null,
 function describe(prep) {
   if (prep.mode !== 'transcoded') return null;
   const mb = (n) => `${(n / 1048576).toFixed(0)}MB`;
-  return `Screenshots were re-encoded to keep the file usable `
-       + `(${mb(prep.before)} to ${mb(prep.after)}).`;
+  return `Screenshots wurden neu kodiert, damit die Datei nutzbar bleibt `
+       + `(${mb(prep.before)} auf ${mb(prep.after)}).`;
 }
 
 /**
@@ -129,10 +129,10 @@ function advise({ files = [], sizeOf = sizeOnDisk, format = 'png',
   return {
     total,
     average,
-    message: `This recording is ${mb(total)}MB, about ${(average / 1048576).toFixed(1)}MB `
-           + `per screenshot. Video and 3D content stores far smaller as JPEG, `
-           + `with little visible difference — you can change the screenshot `
-           + `format in Settings.`,
+    message: `Diese Aufnahme umfasst ${mb(total)} MB, etwa ${(average / 1048576).toFixed(1)}MB `
+           + `pro Screenshot. Videos und 3D-Inhalte benötigen als JPEG deutlich weniger Speicherplatz, `
+           + `bei geringem sichtbarem Unterschied – das Screenshotformat lässt sich `
+           + `in den Einstellungen ändern.`,
   };
 }
 

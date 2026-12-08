@@ -6,6 +6,10 @@ const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { Sidecar, isFatal } = require('./sidecar');
 const { Session } = require('./session');
+const projects = require('./project');
+const { Dictation } = require('./dictation');
+const dictation = new Dictation();
+const projectFiles = new WeakMap();
 const { Settings } = require('./settings');
 const log = require('./log');
 const { buildHtml, buildMarkdown, copyImages, exportable,
@@ -66,6 +70,7 @@ function pushUndo(entry) {
 
 /** Closes the current session: history goes, and so do the stashed originals. */
 function closeSession() {
+  dictation.cancel();
   history.clear();
   if (session) session.purgeTrash();
   sendDepth();
@@ -156,7 +161,7 @@ function createWindow() {
   // it, so leaving it open would stop 'window-all-closed' ever firing and the
   // application would keep running with nothing on screen. It goes when this
   // window does.
-  win.once('closed', () => composite.dispose());
+  win.once('closed', () => { dictation.cancel(); composite.dispose(); });
 
   // A monitor unplugged mid-session can leave the window off-screen entirely.
   screen.on('display-removed', () => fitToDisplay(win));
@@ -166,9 +171,9 @@ function createWindow() {
 /** What somebody is told, afterwards, about a problem a recording survived. */
 function engineNotice(m) {
   if (m.code === 'STEP_FAILED') {
-    return `One step could not be recorded (${m.message}). The rest of the recording carried on.`;
+    return `Ein Schritt konnte nicht erfasst werden (${messages.systemProblem(m)}). Die Aufnahme wurde fortgesetzt.`;
   }
-  return `The capture engine reported a problem it recovered from (${m.code}): ${m.message}`;
+  return `Die Aufnahmekomponente hat einen behebbaren Fehler gemeldet (${m.code}): ${messages.systemProblem(m)}`;
 }
 
 function wireSidecar() {
@@ -224,7 +229,7 @@ function wireSidecar() {
       const swapped = session.replaceStep(step.replaces, step);
       if (swapped) {
         if (before) pushUndo({ type: 'restep', id: before.id, step: before, token });
-        send('session:replaced', { ...swapped, notice: replacedNotice('Step re-recorded.', swapped) });
+        send('session:replaced', { ...swapped, notice: replacedNotice('Schritt neu aufgenommen.', swapped) });
         send('session:saved', { dir: session.dir, count: session.steps.length });
       } else if (token) {
         session.discard(token);
@@ -358,6 +363,7 @@ app.on('window-all-closed', () => {
 
 // A global mouse hook must never outlive the UI.
 app.on('before-quit', () => {
+  dictation.cancel();
   logRecordingEnd('the application quit');
   if (sidecar) sidecar.stop();
   closeSession();
@@ -397,7 +403,7 @@ let cancelRerecord = null;
 // The old text was a build command - "dotnet build capture" - which means
 // something in a checkout of this repository and nothing to anyone who
 // installed the app.
-const ENGINE_MISSING = "Steps Recorder's capture component is missing. Reinstalling the app puts it back.";
+const ENGINE_MISSING = "Die Aufnahmekomponente fehlt. Installiere die Anwendung erneut.";
 
 /**
  * Write down that a recording ended, and what ended it.
@@ -588,6 +594,7 @@ ipcMain.handle('templates:reveal', () => {
  * them.
  */
 async function beginRecording(intent = {}) {
+  dictation.cancel();
   const resuming = Boolean(intent.resume);
   log.info(resuming ? 'recording:continue invoked' : 'recording:start invoked');
 
@@ -595,10 +602,10 @@ async function beginRecording(intent = {}) {
   // underneath the recording already running, and overwrites the clock so the
   // first recording's ending is never written down.
   if (recordingSince) {
-    return { ok: false, error: 'Something is already being recorded.' };
+    return { ok: false, error: 'Eine Aufnahme läuft bereits.' };
   }
   if (resuming && !session) {
-    return { ok: false, error: 'There is no recording open to carry on.' };
+    return { ok: false, error: 'Keine Aufnahme zum Fortsetzen geöffnet.' };
   }
   const exe = Sidecar.resolveExe(PROJECT_ROOT);
   log.info(`capture engine: ${exe}`);
@@ -609,7 +616,7 @@ async function beginRecording(intent = {}) {
   const writable = settings.probe();
   if (!writable.ok) {
     leaveCompact();
-    return { ok: false, error: `Cannot write to ${settings.values.saveRoot}: ${writable.error}` };
+    return { ok: false, error: `Schreiben nach ${settings.values.saveRoot} nicht möglich: ${writable.error}` };
   }
 
   let dir;
@@ -666,28 +673,28 @@ async function beginRecording(intent = {}) {
       scopeLabel = 'Everything';
       log.warn('this recording predates remembered scopes; continuing records everything');
       send('notice', { kind: 'scope', message:
-        'This recording was made before the app remembered what a recording was '
-        + 'scoped to, so carrying it on records everything on screen.' });
+        'Diese Aufnahme entstand, bevor die Anwendung den Aufnahmebereich speicherte. '
+        + 'Beim Fortsetzen wird daher der gesamte Bildschirm aufgezeichnet.' });
     } else if (!remembered.processes.length) {
       scopePids = [];
       scopeLabel = remembered.label || 'Everything';
     } else {
       scopePids = await pidsFor(remembered.processes);
-      scopeLabel = remembered.label || 'One application';
+      scopeLabel = remembered.label || 'Eine Anwendung';
       if (!scopePids.length) {
         // Every click would be dropped and the recording would end with nothing
         // in it, which looks exactly like the recorder being broken.
         const named = remembered.processes.join(', ');
         log.warn(`cannot carry on: ${named} is not running`);
         return { ok: false, error:
-          `This recording is of ${scopeLabel}, and ${named} is not running. `
-          + 'Start it and press Continue again, or start a new recording.' };
+          `Diese Aufnahme gehört zu ${scopeLabel}; ${named} ist nicht geöffnet. `
+          + 'Öffne die Anwendung und klicke erneut auf Fortsetzen oder starte eine neue Aufnahme.' };
       }
       log.info(`continuing, scoped to ${scopeLabel} (${scopePids.join(',')})`);
     }
   } else if (Array.isArray(intent.scopePids)) {
     scopePids = intent.scopePids;
-    scopeLabel = intent.scopeLabel || (intent.scopePids.length ? 'One application' : 'Everything');
+    scopeLabel = intent.scopeLabel || (intent.scopePids.length ? 'Eine Anwendung' : 'Everything');
     // Written into the recording while the programs are still running and can
     // be asked their names.
     session.setScope({ label: scopeLabel, processes: await processesFor(scopePids) });
@@ -712,7 +719,7 @@ async function beginRecording(intent = {}) {
   });
 
   if (!started) {
-    return { ok: false, error: 'The recorder could not start. Try again; if it keeps happening, restart Steps Recorder.' };
+    return { ok: false, error: 'Aufnahme konnte nicht gestartet werden. Versuche es erneut oder starte Steps Recorder neu.' };
   }
 
   // Only once recording is genuinely under way: shrinking for a start that
@@ -791,7 +798,7 @@ ipcMain.handle('recording:pause', () => {
   // The window is not the only way in, and a pause with nothing recording
   // leaves `recordingPaused` set for the NEXT recording - where the first press
   // of the pause hotkey then reads as a resume and silently does nothing.
-  if (!recordingSince) return { ok: false, error: 'Nothing is being recorded.' };
+  if (!recordingSince) return { ok: false, error: 'Keine laufende Aufnahme.' };
   recordingPaused = true;
   sidecar.pause();
   // A recording that was paused and a recording that stopped by itself look
@@ -801,7 +808,7 @@ ipcMain.handle('recording:pause', () => {
   return { ok: true };
 });
 ipcMain.handle('recording:resume', () => {
-  if (!recordingSince) return { ok: false, error: 'Nothing is being recorded.' };
+  if (!recordingSince) return { ok: false, error: 'Keine laufende Aufnahme.' };
   recordingPaused = false;
   sidecar.resume();
   log.info('recording resumed');
@@ -858,7 +865,7 @@ function finishRecording(reason = 'stopped') {
  * still carry on a recording the person had closed.
  */
 ipcMain.handle('session:close', () => {
-  if (recordingSince) return { ok: false, error: 'Stop the recording first.' };
+  if (recordingSince) return { ok: false, error: 'Beende zuerst die Aufnahme.' };
   if (session) log.info(`closed the recording at ${session.dir}`);
   closeSession();
   session = null;
@@ -875,10 +882,10 @@ ipcMain.handle('session:close', () => {
  * it is.
  */
 ipcMain.handle('session:discard', async () => {
-  if (recordingSince) return { ok: false, error: 'Stop the recording first.' };
+  if (recordingSince) return { ok: false, error: 'Beende zuerst die Aufnahme.' };
   if (!session) return { ok: true };
   if (session.steps.length) {
-    return { ok: false, error: 'This recording has steps in it, so it was kept.' };
+    return { ok: false, error: 'Die Aufnahme enthält Schritte und wurde behalten.' };
   }
 
   const dir = session.dir;
@@ -928,6 +935,15 @@ ipcMain.handle('app:build', () => {
   return { ...info, engineReported: engineBuild };
 });
 
+ipcMain.handle('dictation:start', (e) => {
+  if (!win || e.sender !== win.webContents || !session || (sidecar && sidecar.running)) {
+    return { ok: false, error: 'Spracheingabe ist nur im geöffneten Editor verfügbar.' };
+  }
+  return dictation.start(() => send('dictation:ready'));
+});
+ipcMain.handle('dictation:stop', () => dictation.stop());
+ipcMain.handle('dictation:cancel', () => dictation.cancel());
+
 ipcMain.handle('session:get', () => ({
   dir: session ? session.dir : null,
   steps: session ? session.steps : [],
@@ -936,16 +952,16 @@ ipcMain.handle('session:get', () => ({
 }));
 
 ipcMain.handle('photo:add', async (_e, { files, afterId }) => {
-  if (!session) return { ok: false, error: 'Open or start a recording first.' };
+  if (!session) return { ok: false, error: 'Öffne oder starte zuerst eine Aufnahme.' };
 
   // No files named means "ask me": the button and a drag both end up here, and
   // only one of them arrives with paths.
   let chosen = Array.isArray(files) ? files.filter(Boolean) : [];
   if (!chosen.length) {
     const r = await dialog.showOpenDialog(win, {
-      title: 'Add photos',
+      title: 'Fotos hinzufügen',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Photos', extensions: ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp'] }],
+      filters: [{ name: 'Fotos', extensions: ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp'] }],
     });
     if (r.canceled || !r.filePaths.length) return { ok: false, cancelled: true };
     chosen = r.filePaths;
@@ -1054,7 +1070,7 @@ ipcMain.handle('edit:undoDepth', () => history.depth);
  * the application.
  */
 ipcMain.handle('steps:replaceAll', (_e, { query, replacement, options }) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
 
   const changes = find.plan(session.steps, query, replacement, options || {});
   if (!changes.length) return { ok: true, changes: 0, message: find.describe([]) };
@@ -1088,9 +1104,58 @@ ipcMain.handle('step:reorder', (_e, { from, to }) => {
   return moved;
 });
 
+const projectFilters = [{name:'BetterStepsRecorder-Projekt',extensions:['bsrproj']}];
+function projectError(err) {
+  log.error(err);
+  return {ok:false,error:'Projektvorgang fehlgeschlagen. ' + (err.code ? messages.systemProblem(err) : err.message)};
+}
+ipcMain.handle('project:save', async (_e,{as=false}={}) => {
+  if (!session || recordingSince) return {ok:false,error:'Öffne eine Aufnahme und beende die laufende Aufzeichnung.'};
+  const current=session;
+  try {
+    let file=as?null:projectFiles.get(current);
+    if(!file) {
+      const r=await dialog.showSaveDialog(win,{title:'Projekt speichern unter',defaultPath:(current.name||'Aufnahme').replace(/[<>:"/\\|?*]/g,'_')+'.bsrproj',filters:projectFilters});
+      if(r.canceled||!r.filePath)return {ok:false,cancelled:true};
+      file=r.filePath;
+      if(!/\.bsrproj$/i.test(file))file+='.bsrproj';
+    }
+    if(session!==current||recordingSince)return {ok:false,error:'Aufnahme wurde gewechselt.'};
+    projects.save(current,file);projectFiles.set(current,file);
+    return {ok:true,file};
+  } catch(err){return projectError(err);}
+});
+ipcMain.handle('project:open',async()=>{
+  if(recordingSince)return {ok:false,error:'Beende zuerst die Aufnahme.'};
+  try {
+    const r=await dialog.showOpenDialog(win,{title:'Projekt öffnen',properties:['openFile'],filters:projectFilters});
+    if(r.canceled||!r.filePaths[0])return {ok:false,cancelled:true};
+    if(recordingSince)return {ok:false,error:'Beende zuerst die Aufnahme.'};
+    const opened=projects.open(projects.read(r.filePaths[0]),settings.values.saveRoot);
+    closeSession();session=opened;autoNamedAs=null;projectFiles.set(opened,r.filePaths[0]);
+    return {ok:true,dir:opened.dir,name:opened.name,steps:opened.steps};
+  }catch(err){return projectError(err);}
+});
+ipcMain.handle('project:merge',async(_e,{afterId,replaceIds=[]}={})=>{
+  if(!session||recordingSince)return {ok:false,error:'Öffne zuerst eine abgeschlossene Aufnahme.'};
+  const current=session;
+  try {
+    const r=await dialog.showOpenDialog(win,{title:'Teilaufnahme auswählen',properties:['openFile'],filters:projectFilters});
+    if(r.canceled||!r.filePaths[0])return {ok:false,cancelled:true};
+    if(session!==current||recordingSince)return {ok:false,error:'Aufnahme wurde gewechselt.'};
+    const p=projects.read(r.filePaths[0]);
+    if(!p.data.steps.length)return {ok:false,error:'Das Projekt enthält keine Schritte.'};
+    const result=projects.insert(current,p,afterId,replaceIds);
+    const remove={type:'removeSteps',ids:result.steps.map(x=>x.id)};
+    if (result.removals.length) pushUndo({ type: 'group',entries:[{type:'restoreSteps',removals:result.removals},remove]});
+    else pushUndo(remove);
+    return {ok:true,steps:current.steps,first:result.steps[0].id,count:result.steps.length};
+  }catch(err){return projectError(err);}
+});
+
 ipcMain.handle('session:open', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Open recording', properties: ['openDirectory'],
+    title: 'Aufnahme öffnen', properties: ['openDirectory'],
   });
   if (r.canceled || !r.filePaths[0]) return { ok: false };
 
@@ -1148,7 +1213,7 @@ ipcMain.handle('shot:data', (_e, { screenshot }) => {
  */
 function rewriteScreenshot(step, dataUrl) {
   const match = /^data:image\/png;base64,(.+)$/.exec(dataUrl || '');
-  if (!match) return { ok: false, error: 'Expected a PNG data URL.' };
+  if (!match) return { ok: false, error: 'Eine PNG-Daten-URL wurde erwartet.' };
 
   // A screenshot can be shared: the engine writes one file when two
   // consecutive captures are identical. Editing in place would edit the other
@@ -1156,7 +1221,7 @@ function rewriteScreenshot(step, dataUrl) {
   // destructive pixel write in the application comes through here, which is
   // why this is the only place that has to remember.
   if (!session.forkScreenshot(step)) {
-    return { ok: false, error: 'Could not give that step a screenshot of its own.' };
+    return { ok: false, error: 'Dem Schritt konnte kein eigener Screenshot zugeordnet werden.' };
   }
 
   // The write. A crafted recording naming a path outside itself would have
@@ -1165,7 +1230,7 @@ function rewriteScreenshot(step, dataUrl) {
   // here most of all.
   const file = paths.safeJoin(session.dir, step.screenshot);
   if (!file) {
-    return { ok: false, error: 'That step points outside the recording.' };
+    return { ok: false, error: 'Der Schritt verweist außerhalb der Aufnahme.' };
   }
 
   const bytes = Buffer.from(match[1], 'base64');
@@ -1179,7 +1244,7 @@ function rewriteScreenshot(step, dataUrl) {
     session.discard(token);
     try { fs.unlinkSync(temp); } catch { /* may not exist */ }
     log.error(err);
-    return { ok: false, error: `Could not update the screenshot: ${err.message}` };
+    return { ok: false, error: `Screenshot konnte nicht aktualisiert werden: ${messages.systemProblem(err)}` };
   }
 
   return { ok: true, token };
@@ -1194,13 +1259,13 @@ function rewriteScreenshot(step, dataUrl) {
  * longer the size of its frame breaks the one thing every exporter assumes.
  */
 ipcMain.handle('step:crop', (_e, { id, dataUrl, rect, image }) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
 
   const step = session.steps.find((s) => s.id === id);
-  if (!step || !step.screenshot) return { ok: false, error: 'Step not found.' };
-  if (!rect || !image) return { ok: false, error: 'No region to crop to.' };
+  if (!step || !step.screenshot) return { ok: false, error: 'Schritt nicht gefunden.' };
+  if (!rect || !image) return { ok: false, error: 'Kein Bereich zum Zuschneiden ausgewählt.' };
   if (!crop.isDeliberate(rect, image)) {
-    return { ok: false, error: 'That region is too small to crop to.' };
+    return { ok: false, error: 'Dieser Bereich ist zu klein zum Zuschneiden.' };
   }
 
   const written = rewriteScreenshot(step, dataUrl);
@@ -1283,10 +1348,10 @@ ipcMain.handle('step:crop', (_e, { id, dataUrl, rect, image }) => {
  * every export and the crop arithmetic follow without knowing this exists.
  */
 ipcMain.handle('step:marker', (_e, { id, at, hidden, angle }) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
 
   const step = session.steps.find((s) => s.id === id);
-  if (!step) return { ok: false, error: 'Step not found.' };
+  if (!step) return { ok: false, error: 'Schritt nicht gefunden.' };
 
   const wanted = at && Number.isFinite(at.x) && Number.isFinite(at.y)
     ? { x: Math.max(0, Math.min(100, at.x)), y: Math.max(0, Math.min(100, at.y)) }
@@ -1324,10 +1389,10 @@ ipcMain.handle('step:marker', (_e, { id, at, hidden, angle }) => {
  * are now. That is also what makes each of them exactly one Ctrl+Z.
  */
 ipcMain.handle('step:marks', (_e, { id, marks }) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
 
   const step = session.steps.find((s) => s.id === id);
-  if (!step) return { ok: false, error: 'Step not found.' };
+  if (!step) return { ok: false, error: 'Schritt nicht gefunden.' };
 
   pushUndo({ type: 'marks', id, marks: [...(step.marks || [])] });
 
@@ -1336,10 +1401,10 @@ ipcMain.handle('step:marks', (_e, { id, marks }) => {
 });
 
 ipcMain.handle('step:redact', (_e, { id, dataUrl, kind = 'blur', colour = '' }) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
 
   const step = session.steps.find((s) => s.id === id);
-  if (!step || !step.screenshot) return { ok: false, error: 'Step not found.' };
+  if (!step || !step.screenshot) return { ok: false, error: 'Schritt nicht gefunden.' };
 
   // The pre-blur image is kept so the edit can be undone. Blur destroys pixels
   // by design; that is only defensible if a slip is recoverable while the
@@ -1365,7 +1430,7 @@ ipcMain.handle('step:redact', (_e, { id, dataUrl, kind = 'blur', colour = '' }) 
   // annotation as one would claim a redaction that never happened, which is
   // the overclaiming 79f85b5 exists to prevent. Both destroy pixels and both
   // are undoable; only one is a privacy act.
-  const isRedaction = kind === 'blur';
+  const isRedaction = kind === 'blur' || kind === 'pixelate';
 
   // Which highlighter colours this step carries, so the legend can list the
   // ones a guide actually uses rather than all of them.
@@ -1379,7 +1444,7 @@ ipcMain.handle('step:redact', (_e, { id, dataUrl, kind = 'blur', colour = '' }) 
     editedAt: new Date().toISOString(),
   });
 
-  log.info(`${isRedaction ? 'redacted' : `annotated (${kind})`} step ${id}`);
+  log.info(`${isRedaction ? 'Unkenntlich gemacht' : `annotated (${kind})`} step ${id}`);
 
   return { ok: true, step: updated };
 });
@@ -1406,7 +1471,7 @@ ipcMain.handle('export:run', async (_e, args) => {
  */
 ipcMain.handle('export:show', (_e, { how } = {}) => {
   if (!lastExported || !fs.existsSync(lastExported)) {
-    return { ok: false, error: 'That export is no longer where it was saved.' };
+    return { ok: false, error: 'Die Exportdatei ist am Speicherort nicht mehr vorhanden.' };
   }
   if (how === 'folder') shell.showItemInFolder(lastExported);
   else shell.openPath(lastExported);
@@ -1505,9 +1570,9 @@ function htmlImages(s, { assetDir, assetHref }) {
 
   return {
     imageSrc: (abs) => (names.has(abs) ? `${assetHref}/${names.get(abs)}` : null),
-    warning: `Too large to embed even re-encoded, so the screenshots were `
-           + `written to ${path.basename(assetDir)} beside the document. `
-           + `That folder has to travel with it.`,
+    warning: `Auch nach Neukodierung zu groß zum Einbetten. Die Screenshots wurden `
+           + `im Ordner ${path.basename(assetDir)} neben dem Dokument gespeichert. `
+           + `Dieser Ordner muss zusammen mit dem Dokument weitergegeben werden.`,
   };
 }
 
@@ -1534,10 +1599,10 @@ function markerOptions() {
 
 async function runExport({ format, title }) {
   if (!session || !session.steps.length) {
-    return { ok: false, error: 'Nothing to export yet.' };
+    return { ok: false, error: 'Noch nichts zum Exportieren vorhanden.' };
   }
 
-  const safeTitle = (title || session.name || 'Recorded steps').trim() || 'Recorded steps';
+  const safeTitle = (title || session.name || 'Aufgezeichnete Schritte').trim() || 'Aufgezeichnete Schritte';
   const brand = {
     name: settings.values.brandName,
     logo: settings.values.brandLogo,
@@ -1557,23 +1622,23 @@ async function runExport({ format, title }) {
     || templatesLib.defaultFor(PROJECT_ROOT, app.getPath('userData'))
     || '';
   if (format === 'template' && !templateForSession) {
-    return { ok: false, error: 'No template is available to render into.' };
+    return { ok: false, error: 'Keine Vorlage verfügbar.' };
   }
 
   const filters = {
-    html: [{ name: 'Web page', extensions: ['html'] }],
+    html: [{ name: 'Webseite', extensions: ['html'] }],
     md: [{ name: 'Markdown', extensions: ['md'] }],
-    tex: [{ name: 'LaTeX fragment', extensions: ['tex'] }],
-    texdoc: [{ name: 'LaTeX document', extensions: ['tex'] }],
-    texzip: [{ name: 'Zip for Overleaf', extensions: ['zip'] }],
+    tex: [{ name: 'LaTeX-Fragment', extensions: ['tex'] }],
+    texdoc: [{ name: 'LaTeX-Dokument', extensions: ['tex'] }],
+    texzip: [{ name: 'ZIP für Overleaf', extensions: ['zip'] }],
     pdf: [{ name: 'PDF', extensions: ['pdf'] }],
     template: templateForSession.toLowerCase().endsWith('.docx')
-      ? [{ name: 'Word document', extensions: ['docx'] }]
-      : [{ name: 'Document', extensions: ['md', 'html', 'txt'] }],
+      ? [{ name: 'Word-Dokument', extensions: ['docx'] }]
+      : [{ name: 'Dokument', extensions: ['md', 'html', 'txt'] }],
   }[format];
 
   const chosen = await dialog.showSaveDialog(win, {
-    title: 'Export steps',
+    title: 'Schritte exportieren',
     // The LaTeX exports are .tex files whatever they are called; the zip is a
     // .zip, and `format` is the name of neither.
     defaultPath: path.join(settings.values.saveRoot,
@@ -1714,29 +1779,29 @@ async function runExport({ format, title }) {
         file: out,
         warning: [
           zipped
-            ? `Upload this to Overleaf: New Project, Upload Project. It holds the `
-              + `document and its screenshots, and compiles as it is.`
+            ? `In Overleaf hochladen: Neues Projekt, Projekt hochladen. Enthält das `
+              + `Dokument und seine Screenshots und ist eigenständig kompilierbar.`
             : standalone
-              ? `Upload both to Overleaf - this file and the ${imageDir} folder beside `
-                + `it - and compile. Set it as the main document if the project has more `
-                + `than one.`
-              : `Upload both to Overleaf - this file and the ${imageDir} folder beside `
-                + `it - then add \\input{${base}} where the procedure belongs.`,
+              ? `In Overleaf diese Datei und den zugehörigen Ordner ${imageDir} `
+                + `hochladen und kompilieren. Bei mehreren Dokumenten dieses als Hauptdokument `
+                + `festlegen.`
+              : `In Overleaf diese Datei und den zugehörigen Ordner ${imageDir} `
+                + `hochladen – dann \\input{${base}} an der gewünschten Stelle einfügen.`,
           marks.shared
-            ? `${marks.shared} step(s) share a screenshot; it carries the first `
-              + `step's marker.`
+            ? `${marks.shared} Schritt(e) teilen sich einen Screenshot; sichtbar ist die `
+              + `Markierung des ersten Schritts.`
             : null,
           // Measured in Overleaf: 37 full-size PNGs came to 14MB and took a free
           // project to the edge of its compile timeout. Better said here than
           // discovered as a build that never finishes.
           missing.length
-            ? `${missing.length} screenshot(s) the document asks for are not in the `
-              + `export; those figures will be empty.`
+            ? `${missing.length} Screenshot(s) fehlen im `
+              + `Export; diese Abbildungen bleiben leer.`
             : null,
           imageBytes > 8 * 1024 * 1024
-            ? `The screenshots come to ${Math.round(imageBytes / 1048576)}MB - a free `
-              + `Overleaf project may run out of compile time on that many. Settings, `
-              + `Screenshots, JPEG at 85% is about a quarter of the size.`
+            ? `Die Screenshots belegen ${Math.round(imageBytes / 1048576)} MB – ein kostenloses `
+              + `Overleaf-Projekt kann dadurch das Zeitlimit überschreiten. Unter Einstellungen, `
+              + `Screenshots, JPEG mit 85 % wählen, um die Größe etwa zu vierteln.`
             : null,
           screenshots.describe(prep),
         ].filter(Boolean).join(' '),
@@ -1750,7 +1815,7 @@ async function runExport({ format, title }) {
     } else if (format === 'template') {
       const tpl = templateForSession;
       if (!fs.existsSync(tpl)) {
-        return { ok: false, error: `The template is no longer at ${tpl}` };
+        return { ok: false, error: `Vorlage nicht mehr vorhanden: ${tpl}` };
       }
 
       // Word templates go through their own renderer: a .docx is a zip of XML
@@ -1796,7 +1861,7 @@ async function runExport({ format, title }) {
           file: out,
           warning: [
             missing.length
-              ? `${missing.length} screenshot(s) were missing and left out`
+              ? `${missing.length} Screenshot(s) fehlten und wurden ausgelassen`
               : null,
             screenshots.describe(prep),
           ].filter(Boolean).join(' ') || null,
@@ -1824,7 +1889,7 @@ async function runExport({ format, title }) {
         // Surfaced rather than swallowed: a mistyped hook silently produces a
         // document with a gap in it, which nobody notices until an auditor does.
         warning: report.unknown.length
-          ? `Unrecognised hooks left untouched: ${report.unknown.join(', ')}`
+          ? `Unbekannte Platzhalter unverändert übernommen: ${report.unknown.join(', ')}`
           : null,
       };
 
@@ -1901,8 +1966,8 @@ async function exportPdf(title, outFile, brand) {
 }
 
 ipcMain.handle('step:rerecord', async (_e, { id }) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
-  if (!session.steps.some((s) => s.id === id)) return { ok: false, error: 'Step not found.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
+  if (!session.steps.some((s) => s.id === id)) return { ok: false, error: 'Schritt nicht gefunden.' };
 
   const booted = await ensureSidecar();
   if (!booted.ok) return booted;
@@ -1958,7 +2023,7 @@ ipcMain.handle('step:rerecord', async (_e, { id }) => {
   if (captured === 'cancelled') return { ok: false, cancelled: true };
   return captured
     ? { ok: true, step: session.steps.find((s) => s.id === id) }
-    : { ok: false, error: 'No click came within two minutes, so the step was left as it was.' };
+    : { ok: false, error: 'Innerhalb von zwei Minuten erfolgte kein Klick. Der Schritt blieb unverändert.' };
 });
 
 ipcMain.handle('step:rerecordCancel', () => {
@@ -1976,14 +2041,14 @@ ipcMain.handle('step:rerecordCancel', () => {
 function replacedNotice(what, { kept = {}, lost = {}, markerHidden = false } = {}) {
   const parts = [what];
   if (kept.marks) {
-    parts.push(`${kept.marks === 1 ? 'Its mark was' : `Its ${kept.marks} marks were`} kept: `
-               + `check ${kept.marks === 1 ? 'it lines' : 'they line'} up with the new picture.`);
+    parts.push(`${kept.marks} Markierung(en) beibehalten: `
+               + `prüfe die Position auf dem neuen Bild.`);
   }
   if (markerHidden) {
-    parts.push('The click marker is hidden, since the new picture may not match where the click was.');
+    parts.push('Die Klickmarkierung ist ausgeblendet, da das neue Bild möglicherweise nicht zur Klickposition passt.');
   }
-  if (lost.blur) parts.push('The old picture was blurred and the new one is not: blur it again before exporting.');
-  if (lost.crop) parts.push('The old picture was cropped; the new one is whole.');
+  if (lost.blur) parts.push('Das alte Bild war unkenntlich gemacht, das neue nicht: Bitte vor dem Export erneut unkenntlich machen.');
+  if (lost.crop) parts.push('Das alte Bild war zugeschnitten; das neue ist vollständig.');
   return parts.join(' ');
 }
 
@@ -1994,30 +2059,30 @@ function replacedNotice(what, { kept = {}, lost = {}, markerHidden = false } = {
  * chosen here, in a dialog, so the window cannot name a path on the disk.
  */
 ipcMain.handle('step:replaceImage', async (_e, { id, from } = {}) => {
-  if (!session) return { ok: false, error: 'No recording is open.' };
-  if (recordingSince) return { ok: false, error: 'Stop the recording first.' };
+  if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
+  if (recordingSince) return { ok: false, error: 'Beende zuerst die Aufnahme.' };
   const step = session.steps.find((s) => s.id === id);
   if (!step || !step.screenshot) {
-    return { ok: false, error: 'Only a step with a picture can have its picture replaced.' };
+    return { ok: false, error: 'Nur bei einem Schritt mit Bild kann das Bild ersetzt werden.' };
   }
 
   let img;
   if (from === 'clipboard') {
     img = clipboard.readImage();
     if (!img || img.isEmpty()) {
-      return { ok: false, error: 'There is no picture on the clipboard. Copy one first, '
-                               + 'for example with Windows+Shift+S.' };
+      return { ok: false, error: 'Die Zwischenablage enthält kein Bild. Kopiere zuerst eines, '
+                               + 'zum Beispiel mit Windows+Umschalt+S.' };
     }
   } else {
     const pick = await dialog.showOpenDialog(win, {
-      title: 'Replace the picture',
+      title: 'Bild ersetzen',
       properties: ['openFile'],
-      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp'] }],
+      filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp'] }],
     });
     if (pick.canceled || !pick.filePaths.length) return { ok: false, cancelled: true };
     img = nativeImage.createFromPath(pick.filePaths[0]);
     if (!img || img.isEmpty()) {
-      return { ok: false, error: 'That file is not a picture Steps Recorder can read.' };
+      return { ok: false, error: 'Diese Bilddatei kann Steps Recorder nicht lesen.' };
     }
   }
 
@@ -2025,11 +2090,11 @@ ipcMain.handle('step:replaceImage', async (_e, { id, from } = {}) => {
   const jpeg = settings.values.imageFormat === 'jpeg';
   const data = jpeg ? img.toJPEG(settings.values.imageQuality || 85) : img.toPNG();
   const r = session.replacePicture(id, data, { ext: jpeg ? '.jpg' : '.png', size: img.getSize() });
-  if (!r) return { ok: false, error: 'The new picture could not be saved.' };
+  if (!r) return { ok: false, error: 'Das neue Bild konnte nicht gespeichert werden.' };
 
   pushUndo({ type: 'restep', id, step: r.before, token: r.token });
   log.info(`replaced the picture of step ${id} from ${from === 'clipboard' ? 'the clipboard' : 'a file'}`);
-  return { ok: true, step: r.step, notice: replacedNotice('Picture replaced.', r) };
+  return { ok: true, step: r.step, notice: replacedNotice('Bild ersetzt.', r) };
 });
 
 /**
@@ -2067,13 +2132,13 @@ ipcMain.handle('library:search', (_e, { query, options } = {}) => {
     return { ok: true, results: archive.search(root, query, options || {}) };
   } catch (err) {
     log.error(err);
-    return { ok: false, error: `Could not search: ${err.message}` };
+    return { ok: false, error: `Suche fehlgeschlagen: ${messages.systemProblem(err)}` };
   }
 });
 
 ipcMain.handle('library:open', (_e, { dir }) => {
   if (!dir || !fs.existsSync(path.join(dir, 'session.json'))) {
-    return { ok: false, error: 'That recording is no longer there.' };
+    return { ok: false, error: 'Diese Aufnahme ist nicht mehr vorhanden.' };
   }
 
   const opened = Session.load(dir);
@@ -2113,7 +2178,7 @@ ipcMain.handle('session:rename', (_e, { name }) =>
  */
 ipcMain.handle('session:verify', async () => {
   if (!session || !session.steps.length) {
-    return { ok: false, error: 'Open a recording first.' };
+    return { ok: false, error: 'Öffne zuerst eine Aufnahme.' };
   }
 
   const booted = await ensureSidecar();
@@ -2130,7 +2195,7 @@ ipcMain.handle('session:verify', async () => {
   }));
 
   const results = await sidecar.verify(items);
-  if (!results) return { ok: false, error: 'The capture engine did not answer.' };
+  if (!results) return { ok: false, error: 'Die Aufnahmekomponente antwortet nicht.' };
 
   const at = new Date().toISOString();
   const byId = new Map(results.map((r) => [r.id, r]));
@@ -2212,15 +2277,15 @@ ipcMain.handle('shortcuts:set', (_e, { which, accelerator }) => {
     // registerHotkeys, not a bare return: capture released them, and refusing
     // a chord must not be the same as turning both hotkeys off.
     registerHotkeys();
-    return { ok: false, error: 'That needs a modifier — Ctrl, Alt or Shift — '
-                             + 'or a function key on its own.' };
+    return { ok: false, error: 'Dafür ist eine Zusatztaste erforderlich – Strg, Alt oder Umschalt – '
+                             + 'oder eine einzelne Funktionstaste.' };
   }
 
   const other = which === 'stop' ? 'hotkeyPause' : 'hotkeyStop';
   const resolved = shortcuts.resolve(settings.values);
   if (accelerator === (which === 'stop' ? resolved.pause : resolved.stop)) {
     registerHotkeys();
-    return { ok: false, error: 'Pause and stop cannot share a shortcut.' };
+    return { ok: false, error: 'Pause und Stopp dürfen nicht dieselbe Tastenkombination verwenden.' };
   }
 
   const previous = settings.values[key];
@@ -2233,8 +2298,8 @@ ipcMain.handle('shortcuts:set', (_e, { which, accelerator }) => {
     // leaving the user with a shortcut that silently does nothing.
     settings.update({ [key]: previous });
     registerHotkeys();
-    return { ok: false, error: 'Another application is already using that '
-                             + 'combination. Kept the previous one.' };
+    return { ok: false, error: 'Eine andere Anwendung verwendet diese '
+                             + 'Tastenkombination bereits. Die bisherige bleibt erhalten.' };
   }
 
   log.info(`hotkey ${which} rebound to ${accelerator}`);
@@ -2247,8 +2312,8 @@ ipcMain.handle('settings:set', (_e, patch) => settings.update(patch));
 
 ipcMain.handle('settings:chooseTemplate', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Choose an SOP template',
-    filters: [{ name: 'Templates', extensions: ['docx', 'md', 'html', 'txt'] }],
+    title: 'SOP-Vorlage auswählen',
+    filters: [{ name: 'Vorlagen', extensions: ['docx', 'md', 'html', 'txt'] }],
     properties: ['openFile'],
   });
   if (r.canceled || !r.filePaths[0]) return { ok: false };
@@ -2261,7 +2326,8 @@ ipcMain.handle('settings:chooseTemplate', async () => {
       ? await docx.inspect(r.filePaths[0])
       : templating.inspect(fs.readFileSync(r.filePaths[0], 'utf8'));
   } catch (err) {
-    return { ok: false, error: `Could not read that template: ${err.message}` };
+    log.error(err);
+    return { ok: false, error: `Vorlage konnte nicht gelesen werden: ${messages.systemProblem(err)}` };
   }
 
   return {
@@ -2273,8 +2339,8 @@ ipcMain.handle('settings:chooseTemplate', async () => {
 
 ipcMain.handle('settings:chooseLogo', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Choose a logo for exports',
-    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'svg'] }],
+    title: 'Logo für Exporte auswählen',
+    filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'gif', 'svg'] }],
     properties: ['openFile'],
   });
   if (r.canceled || !r.filePaths[0]) return { ok: false };
@@ -2283,7 +2349,7 @@ ipcMain.handle('settings:chooseLogo', async () => {
 
 ipcMain.handle('settings:chooseFolder', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Where should recordings be saved?',
+    title: 'Wo sollen Aufnahmen gespeichert werden?',
     defaultPath: settings.values.saveRoot,
     properties: ['openDirectory', 'createDirectory'],
   });

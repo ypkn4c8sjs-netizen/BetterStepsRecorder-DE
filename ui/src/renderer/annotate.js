@@ -42,10 +42,10 @@
    * has a name to be told about.
    */
   const HIGHLIGHTS = [
-    { id: 'yellow', name: 'Yellow', fill: 'rgba(255, 224, 66, 0.32)' },
-    { id: 'green', name: 'Green', fill: 'rgba(96, 230, 130, 0.30)' },
-    { id: 'blue', name: 'Blue', fill: 'rgba(96, 176, 255, 0.32)' },
-    { id: 'pink', name: 'Pink', fill: 'rgba(255, 122, 190, 0.30)' },
+    { id: 'yellow', name: 'Gelb', fill: 'rgba(255, 224, 66, 0.32)' },
+    { id: 'green', name: 'Grün', fill: 'rgba(96, 230, 130, 0.30)' },
+    { id: 'blue', name: 'Blau', fill: 'rgba(96, 176, 255, 0.32)' },
+    { id: 'pink', name: 'Rosa', fill: 'rgba(255, 122, 190, 0.30)' },
     { id: 'orange', name: 'Orange', fill: 'rgba(255, 158, 64, 0.32)' },
   ];
 
@@ -61,11 +61,11 @@
    * has already drawn changes appearance.
    */
   const COLOURS = [
-    { id: 'red', name: 'Red', value: '#e5484d' },
-    { id: 'blue', name: 'Blue', value: '#2f6fed' },
-    { id: 'green', name: 'Green', value: '#1a9d52' },
-    { id: 'amber', name: 'Amber', value: '#e08c00' },
-    { id: 'black', name: 'Black', value: '#14181f' },
+    { id: 'red', name: 'Rot', value: '#e5484d' },
+    { id: 'blue', name: 'Blau', value: '#2f6fed' },
+    { id: 'green', name: 'Grün', value: '#1a9d52' },
+    { id: 'amber', name: 'Bernstein', value: '#e08c00' },
+    { id: 'black', name: 'Schwarz', value: '#14181f' },
   ];
 
   /**
@@ -104,9 +104,9 @@
    * decision; a person choosing between 17 and 19 points is fiddling.
    */
   const SIZES = [
-    { id: 'small', name: 'Small', scale: 0.7 },
-    { id: 'medium', name: 'Medium', scale: 1 },
-    { id: 'large', name: 'Large', scale: 1.6 },
+    { id: 'small', name: 'Klein', scale: 0.7 },
+    { id: 'medium', name: 'Mittel', scale: 1 },
+    { id: 'large', name: 'Groß', scale: 1.6 },
   ];
 
   const sizeScale = (id) =>

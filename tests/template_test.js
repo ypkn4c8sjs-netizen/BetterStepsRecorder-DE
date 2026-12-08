@@ -52,12 +52,12 @@ console.log('\nrendering:');
 const { text, report } = render(tpl, session, { title: 'User Provisioning', imageDir: 'img' });
 
 check('the template file itself is untouched', fs.statSync(tplPath).mtimeMs === before);
-check('title injected', text.includes('**SOP Name:** User Provisioning'));
-check('document id generated', /\*\*Document ID:\*\* SOP-\d{8}-[0-9A-F]{4}/.test(text));
+check('title injected', text.includes('**SOP-Name:** User Provisioning'));
+check('document id generated', /\*\*Dokument-ID:\*\* SOP-\d{8}-[0-9A-F]{4}/.test(text));
 // Named for a reader rather than for a filesystem.
 check('target application derived from the steps, and named for a reader',
       text.includes('Chrome'));
-check('step count counts steps, not notes', text.includes('3 steps') || text.includes('| 3 '));
+check('step count counts steps, not notes', text.includes('3 Schritte') || text.includes('| 3 '));
 check('no hook comments survive for filled values', !text.includes('INJECT_TITLE'));
 
 console.log('\nthe steps loop:');
@@ -76,15 +76,15 @@ check('images referenced relatively', text.includes('](img/0001.png)'));
 
 console.log('\ncompliance section:');
 check('reports the password step truthfully',
-      /1 password entry recorded without their contents/.test(text));
+      /1 Passworteingabe\(n\) ohne Inhalt aufgezeichnet/.test(text));
 check('does not claim blurring that never happened',
-      /no screenshot regions were blurred/.test(text));
-check('mentions the excluded step', /1 step\(s\) were excluded/.test(text));
+      /Keine Screenshotbereiche wurden unkenntlich gemacht/.test(text));
+check('mentions the excluded step', /1 Schritt\(e\) wurden aus diesem Dokument ausgeschlossen/.test(text));
 
 const blurred = { ...session, steps: session.steps.map((s) =>
   s.id === 'a' ? { ...s, redacted: true } : s) };
 check('reports blurring when it did happen',
-      /1 screenshot\(s\) had regions blurred/.test(redactionSummary(blurred.steps)));
+      /1 Screenshot\(s\) mit unkenntlich gemachten Bereichen/.test(redactionSummary(blurred.steps)));
 
 console.log('\nunknown and malformed hooks:');
 const odd = 'A <!-- PARSER_HOOK: INJECT_TITLE --> B <!-- PARSER_HOOK: INJECT_NONSENSE --> C';
@@ -237,13 +237,13 @@ console.log('\nwhat the compliance section admits to:');
     { id: 'c', action: 'leftClick' },
   ];
   const said = redactionSummary(withCrops);
-  check('cropping is reported', /2 screenshot\(s\) were cropped/.test(said));
-  check('and counted, not just mentioned', !/3 screenshot\(s\) were cropped/.test(said));
+  check('cropping is reported', /2 Screenshot\(s\) wurden zugeschnitten/.test(said));
+  check('and counted, not just mentioned', !/3 Screenshot\(s\) wurden zugeschnitten/.test(said));
 
   // And not claimed when it did not happen: the same honesty the redaction
   // wording exists to keep.
   check('a recording with no crops says nothing about cropping',
-        !/cropped/.test(redactionSummary([{ id: 'a', action: 'leftClick' }])));
+        !/zugeschnitten/.test(redactionSummary([{ id: 'a', action: 'leftClick' }])));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

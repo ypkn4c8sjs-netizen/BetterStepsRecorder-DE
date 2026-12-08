@@ -1,18 +1,18 @@
 # <!-- PARSER_HOOK: INJECT_TITLE -->
 
-**Goal:** _What does success look like?_
-**Estimated time:** _____
+**Ziel:** _Wie sieht das gewünschte Ergebnis aus?_
+**Geschätzte Dauer:** _____
 **System:** <!-- PARSER_HOOK: INJECT_TARGET_APP -->
-**Steps:** <!-- PARSER_HOOK: INJECT_STEP_COUNT -->
+**Schritte:** <!-- PARSER_HOOK: INJECT_STEP_COUNT -->
 
 ---
 
-### Required tools & access
+### Benötigte Werkzeuge und Zugriffsrechte
 
 * <!-- PARSER_HOOK: INJECT_TARGET_APP -->
-* _Any account, permission or asset needed before starting_
+* _Vor Beginn benötigte Konten, Berechtigungen und Ressourcen_
 
-### Execution checklist
+### Checkliste zur Durchführung
 
 <!-- PARSER_HOOK: START_STEPS -->
 {{checkbox}}{{text_block}}
@@ -20,16 +20,15 @@
 
 <!-- PARSER_HOOK: END_STEPS -->
 
-### Common errors & solutions
+### Häufige Fehler und Lösungen
 
-Filled in by whoever owns the process — the recorder only sees the run that
-worked, so it cannot know what usually goes wrong.
+Durch die prozessverantwortliche Person auszufüllen – die Aufnahme zeigt nur den aufgezeichneten Ablauf, nicht alle möglichen Fehler.
 
-* *If ____ happens…* do ____
-* *If ____ happens…* escalate to ____
+* *Falls ____ auftritt…* führe ____ aus
+* *Falls ____ auftritt…* eskaliere an ____
 
 ---
 
-<sub>Captured <!-- PARSER_HOOK: INJECT_DATE --> by
+<sub>Aufgezeichnet <!-- PARSER_HOOK: INJECT_DATE --> von
 <!-- PARSER_HOOK: INJECT_USER_ID --> · <!-- PARSER_HOOK: INJECT_DOC_ID --><br>
-Data handling: <!-- PARSER_HOOK: INJECT_REDACTION_SUMMARY --></sub>
+Datenverarbeitung: <!-- PARSER_HOOK: INJECT_REDACTION_SUMMARY --></sub>

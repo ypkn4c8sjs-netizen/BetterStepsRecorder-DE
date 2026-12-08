@@ -126,7 +126,7 @@ check('no packages, which a fragment cannot load anyway',
 check('it starts at subsection', tex.includes(B + 'subsection{Raising a 50' + B + '% invoice}'));
 check('with a label somebody can reference', tex.includes(B + 'label{sec:raising-a-50-invoice}'));
 check('and says in a comment what it assumes',
-      tex.includes('% Assumes ' + B + 'usepackage{graphicx}'));
+      tex.includes('% Voraussetzung: ' + B + 'usepackage{graphicx}'));
 check('and where the pictures went', tex.includes('invoice-images'));
 
 // Watched going into Overleaf for the first time: both files uploaded, the
@@ -138,7 +138,7 @@ check('and where the pictures went', tex.includes('invoice-images'));
   const named = buildLatex(one, { title: 'Halifax survey', imageDir: 'halifax-images',
                                   inputName: 'halifax' });
   check('the header gives the line that includes it',
-        named.includes('% To include it without pasting: ' + B + 'input{halifax}'));
+        named.includes('% Einbinden ohne Kopieren: ' + B + 'input{halifax}'));
 
   const spaced = buildLatex(one, { title: 'Halifax survey', inputName: 'Halifax survey' });
   check('with a name that has a space quoted, which TeX would otherwise refuse',
@@ -169,7 +169,7 @@ console.log('\nand the same recording as a document of its own:');
   check('its own headings sit one level up', doc.includes(B + 'section{Phase two}'));
   check('the figures are pinned where they appear, not floated',
         doc.includes(B + 'begin{figure}[H]') && !doc.includes('[htbp]'));
-  check('it says at the top what it is', doc.includes('% A COMPLETE DOCUMENT'));
+  check('it says at the top what it is', doc.includes('% VOLLSTÄNDIGES DOKUMENT'));
   // A label with no sectioning command to attach to is a dangling reference.
   check('and carries no section label, having no section', !doc.includes(B + 'label{sec:'));
 
@@ -199,7 +199,7 @@ check('carrying on from where it left off',
       tex.includes(B + 'setcounter{enumi}{1}') && tex.includes(B + 'setcounter{enumi}{2}'),
       tex.match(/setcounter\{enumi\}\{\d\}/g));
 check('so the last step is numbered 3, not 1',
-      tex.includes('step 3}') && !tex.includes('step 1}\n    \\label{fig:raising-a-50-invoice-3'));
+      tex.includes('Schritt 3}') && !tex.includes('Schritt 1}\n    \\label{fig:raising-a-50-invoice-3'));
 
 console.log('\nthe screenshots:');
 check('each step carries its own figure',
@@ -207,7 +207,7 @@ check('each step carries its own figure',
 check('sized against the line, not in centimetres',
       tex.includes('[width=0.85' + B + 'linewidth]'));
 check('with a caption that says which procedure and which step',
-      tex.includes(B + 'caption{Raising a 50' + B + '% invoice, step 1}'));
+      tex.includes(B + 'caption{Raising a 50' + B + '% invoice, Schritt 1}'));
 // The instruction is already the item directly above the figure. Printing it
 // again in the caption reads as a fault in the document.
 check('and does not repeat the instruction under it',

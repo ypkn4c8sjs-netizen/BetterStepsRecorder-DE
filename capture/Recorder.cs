@@ -300,12 +300,12 @@ internal sealed class Recorder : IDisposable
 
             case KeyKind.Named:
                 FlushTyping();
-                EmitKeyStep("keyPress", $"Pressed {k.Label}", k.Focus, k.Utc);
+                EmitKeyStep("keyPress", $"Gedrückt: {StepDescriber.KeyLabel(k.Label)}", k.Focus, k.Utc);
                 break;
 
             case KeyKind.Chord:
                 FlushTyping();
-                EmitKeyStep("keyPress", $"Pressed {k.Label}", k.Focus, k.Utc);
+                EmitKeyStep("keyPress", $"Gedrückt: {StepDescriber.KeyLabel(k.Label)}", k.Focus, k.Utc);
                 break;
         }
     }
@@ -324,7 +324,7 @@ internal sealed class Recorder : IDisposable
         if (wasSecret)
         {
             // Deliberately says nothing about length or content.
-            EmitKeyStep("password", "Entered password", _typing.Focus, DateTime.UtcNow);
+            EmitKeyStep("password", "Passwort eingegeben", _typing.Focus, DateTime.UtcNow);
             return;
         }
 
@@ -334,14 +334,14 @@ internal sealed class Recorder : IDisposable
             // and how many is the useful part; the order is not - a reader
             // gains nothing from "wddad" and a great deal from knowing that
             // W, A, S and D drove the thing.
-            var times = presses == 1 ? "once" : $"{presses} times";
-            EmitKeyStep("keyPress", $"Pressed {keys} ({times})",
+            var times = presses == 1 ? "einmal" : $"{presses}-mal";
+            EmitKeyStep("keyPress", $"Gedrückt: {keys} ({times})",
                         _typing.Focus, DateTime.UtcNow);
             return;
         }
 
         var safe = Redactor.Apply(text);
-        EmitKeyStep("keyText", $"Typed \"{safe}\"", _typing.Focus, DateTime.UtcNow, safe);
+        EmitKeyStep("keyText", $"Eingegeben: \"{safe}\"", _typing.Focus, DateTime.UtcNow, safe);
     }
 
     private void EmitKeyStep(string action, string description, IntPtr focus,

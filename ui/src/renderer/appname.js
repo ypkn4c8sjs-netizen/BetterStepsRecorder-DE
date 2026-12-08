@@ -32,7 +32,7 @@
    */
   const KNOWN = {
     'explorer.exe': 'File Explorer',
-    'systemsettings.exe': 'Settings',
+    'systemsettings.exe': 'Einstellungen',
     'applicationframehost.exe': 'a Windows app',
     'taskmgr.exe': 'Task Manager',
     'control.exe': 'Control Panel',
@@ -161,12 +161,12 @@
    * person's words for what they did.
    */
   const ACTIONS = {
-    leftClick: 'Click',
-    rightClick: 'Right-click',
-    doubleClick: 'Double-click',
-    drag: 'Drag',
-    keyPress: 'Keyboard',
-    photo: 'Photo',
+    leftClick: 'Klick',
+    rightClick: 'Rechtsklick',
+    doubleClick: 'Doppelklick',
+    drag: 'Ziehen',
+    keyPress: 'Tastatureingabe',
+    photo: 'Foto',
   };
 
   function actionWord(action) {

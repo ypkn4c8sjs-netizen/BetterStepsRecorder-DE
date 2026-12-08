@@ -55,7 +55,7 @@ check('marker rendered for an in-frame click', html.includes('class="bsr-marker'
 // no screenshot at all.
 const markers = (html.match(/class="bsr-marker/g) || []).length;
 check('marker omitted when the point is outside the frame', markers === 1);
-check('step count reported', html.includes('3 steps'));
+check('step count reported', html.includes('3 Schritte'));
 check('dark mode handled', html.includes('prefers-color-scheme: dark'));
 check('print rules avoid splitting a step', html.includes('page-break-inside: avoid'));
 
@@ -63,7 +63,7 @@ console.log('\nMarkdown:');
 const md = buildMarkdown(session, { title: 'Invoicing', imageDir: 'invoicing-images' });
 check('has a title heading', md.startsWith('# Invoicing'));
 check('steps are numbered headings', md.includes('## 1. Click the "Save" button'));
-check('images use relative paths', md.includes('![Step 1](invoicing-images/0001.png)'));
+check('images use relative paths', md.includes('![Schritt 1](invoicing-images/0001.png)'));
 check('missing screenshot omitted', !md.includes('nope.png'));
 
 const imgDir = path.join(dir, 'out-images');
@@ -95,7 +95,7 @@ check('a note appears verbatim', h2.includes('Wait for the overnight batch to fi
 check('a note is styled as an aside', h2.includes('class="step note"'));
 check('notes do not consume step numbers',
       h2.includes('>1</span>') && h2.includes('>2</span>') && !h2.includes('>3</span>'));
-check('the count excludes notes and excluded steps', h2.includes('2 steps'));
+check('the count excludes notes and excluded steps', h2.includes('2 Schritte'));
 
 const m2 = buildMarkdown(mixed, { title: 'Mixed', imageDir: 'img' });
 check('markdown renders a note as a quote', m2.includes('> Wait for the overnight batch'));
@@ -299,7 +299,7 @@ console.log('\nheadings in the finished guide:');
   check('numbering runs through the sections, not restarting at each',
         html.includes('>1</span>') && html.includes('>2</span>')
         && (html.match(/class="num">1</g) || []).length === 1);
-  check('the count is of steps, not rows', html.includes('2 steps'));
+  check('the count is of steps, not rows', html.includes('2 Schritte'));
 
   // A heading over nothing is a promise the document does not keep.
   check('a heading with nothing under it is dropped',

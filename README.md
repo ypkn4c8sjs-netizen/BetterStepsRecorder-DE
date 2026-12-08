@@ -2,23 +2,27 @@
 
 <img src="ui/build/icon.png" width="96" alt="">
 
-# Steps Recorder
+# BetterStepsRecorder — German Community Edition (V7)
+
+**Unofficial modified edition of [Bunbob41/BetterStepsRecorder](https://github.com/Bunbob41/BetterStepsRecorder), based on upstream 0.2.4.**
 
 **Records what you do on screen — every click, drag and keystroke — with a
 screenshot of each step, then turns it into a guide you can hand to someone.**
 
 A modern replacement for the deprecated Windows `PSR.exe`.
 
-[![Latest release](https://img.shields.io/github/v/release/Bunbob41/BetterStepsRecorder?label=download&style=for-the-badge)](https://github.com/Bunbob41/BetterStepsRecorder/releases/latest)
+[![Latest upstream release](https://img.shields.io/github/v/release/Bunbob41/BetterStepsRecorder?label=download&style=for-the-badge)](https://github.com/Bunbob41/BetterStepsRecorder/releases/latest)
 [![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#install)
 [![MIT](https://img.shields.io/github/license/Bunbob41/BetterStepsRecorder?style=for-the-badge)](LICENSE)
 
-### **[⬇ Download the installer](https://github.com/Bunbob41/BetterStepsRecorder/releases/latest)**
+### **[⬇ Download the original upstream installer](https://github.com/Bunbob41/BetterStepsRecorder/releases/latest)**
 
-Per-user install · no administrator prompt · no .NET or Node needed ·
-nothing leaves your machine
+The linked installer is the original upstream release, not this German edition.
+Build the modified portable edition locally using the instructions below.
 
 </div>
+
+<p><em>Original upstream screenshot (English); it does not show the new German edition or its added tools.</em></p>
 
 <img src="docs/images/hero.png" alt="A recording open in Steps Recorder: eight
 numbered steps down the left, each naming the control that was clicked. The
@@ -26,6 +30,97 @@ selected step shows a dropdown standing open in the recorded application, with a
 red ring on the option that was chosen.">
 
 ---
+
+## About this modified edition
+
+The original application was developed by **Bunbob41** and is distributed under
+the MIT license. This is an independent, community-oriented adaptation prepared
+by Doncalzone with AI-assisted development. It is not an official upstream
+release and does not imply endorsement by the original maintainer.
+
+Baseline: upstream version 0.2.4, commit
+[`95d07b25aff0302afdb4618a574ac990cace619b`](https://github.com/Bunbob41/BetterStepsRecorder/commit/95d07b25aff0302afdb4618a574ac990cace619b).
+“V7” identifies this edition's development revision, not upstream release 7.
+
+### What we added or changed
+
+| Edition revision | Addition |
+| --- | --- |
+| V1–V3 | German localization of the interface, dynamic messages, capture descriptions, export text and bundled templates. English remains in external content and certain technical messages. |
+| V4 | Pixelation tool for rectangular image regions, with preserved image dimensions and undo/redo support. |
+| V5 | Editable single-file projects (`.bsrproj`), save/open/save as, insertion of partial projects, replacement of selected consecutive steps, and undo/redo for merges. |
+| V6 | Local German voice dictation in the step editor using Windows PowerShell 5.1 and System.Speech; editable preview before insertion. No cloud speech service or audio file is used by this feature. |
+| V7 | Single-file Windows x64 portable packaging, automatic build batch file, and German documentation screenshot generator. |
+
+The existing capture engine, screenshot quality options, recording workflow, editing
+tools and export formats are retained. The original interface design and MIT license
+are retained. The German translation is embedded in the current sources;
+`de-DE.json` is a maintenance reference, not a fully implemented language switch.
+
+### Build the portable edition (Windows x64)
+
+On a Windows build machine with Node.js 20+ (including npm) and the .NET 10 SDK,
+extract the entire source archive and double-click `Portable_erstellen.bat`.
+Alternatively, in the `ui` directory run:
+
+```cmd
+npm ci
+npm run dist:portable
+```
+
+Expected output: `dist/BetterStepsRecorder_DE_Portable.exe`.
+The portable target bundles Electron, the self-contained capture engine and
+templates; it extracts program resources temporarily at launch. No separate
+Node.js or .NET SDK is intended to be required on the target PC. User settings,
+recordings, projects and exported documents remain outside the executable.
+The optional dictation feature still requires Windows speech components.
+
+For reproducible German documentation screenshots, run `npm run shots:de` from
+`ui` after installing build dependencies. It renders fictional examples using
+the real German UI, without recording the desktop or activating the microphone.
+The output directory is `docs/images-de/`. The original English screenshots
+below are retained as upstream documentation.
+
+### Known limitations and testing status
+
+- A Windows unpacked build of V6 completed successfully. The V7 portable build,
+  real Windows recording/editing tests, dictation and screenshot-generator
+  execution still require practical verification. Selected Node tests for
+  pixelation, project round-trip/merge, dictation mocks and renderer wiring passed.
+- Voice dictation requires a compatible installed German (de-DE) desktop
+  recognizer, a working microphone, and Windows/IT permission. There is no
+  automatic cloud fallback.
+- Pixelation and blur do not guarantee anonymization. Undo data may retain
+  original pixels; project files are unencrypted and can contain sensitive
+  data even in excluded steps. Never publish real customer recordings or
+  confidential screenshots. Review all exports and use non-sensitive examples.
+- The portable executable is not signed. Follow organizational security policy;
+  do not bypass endpoint protection. Dependency audit findings reported during
+  the V6 build remain to be reviewed before production distribution.
+- External templates are not embedded in project files. Previously recorded
+  foreign-language text is not translated automatically.
+
+### Contributions and credits
+
+Contributions, testing reports and improvements are welcome. Use the original
+project as the upstream reference, keep the original copyright and MIT license,
+and clearly identify changes to this edition. A GitHub fork makes upstream
+history and attribution visible; independently useful changes can be proposed
+to upstream in focused pull requests. The upstream maintainer decides whether
+to accept any contribution.
+
+Original repository: [Bunbob41/BetterStepsRecorder](https://github.com/Bunbob41/BetterStepsRecorder).
+Original copyright: Copyright (c) 2026 Bunbob41.
+See [LICENSE](LICENSE), [CHANGELOG.md](CHANGELOG.md) and
+[UEBERGABE_DE.md](UEBERGABE_DE.md).
+
+---
+
+## Original upstream documentation
+
+The following sections retain the original English documentation as a reference.
+The English interface labels and installer links describe upstream, not this
+modified edition.
 
 ## In one paragraph
 
@@ -68,8 +163,7 @@ the recording says *Clicked*, the guide says **Click**.
   mail and chat alongside it — out-of-scope events are never captured at all.
 - **Frames each shot as you choose** — the window that was clicked, the whole
   monitor, or every display.
-- **Blurs regions destructively.** The pixels in the file are replaced, so a
-  redacted guide's source images do not still contain the data.
+- **Blurs regions destructively.** The active screenshot pixels are replaced; undo data may still contain original pixels. Review exported images and do not rely on blur as guaranteed anonymization.
 - **Marks up a screenshot.** Box, circle, arrow and highlighter, for the things
   a recorder cannot know: *this* is the field that matters, look here first.
   Right-click the highlighter for a different colour, and a guide that uses
@@ -89,7 +183,7 @@ the recording says *Clicked*, the guide says **Click**.
   forty steps or letting the guide go stale.
 - **Undo and redo everything**, from the keyboard or the right-click menu. An
   edit that touches many steps is one undo, not twenty.
-- **Saves as you go**, with no Save button, and says what the recordings folder
+- **Saves recordings as you go** (upstream behavior), and says what the recordings folder
   is costing you — SOP screenshots stack up faster than anyone expects.
 - **Re-records a single step.** Guides rot when an application changes; refresh
   step 17 without touching the other forty.
@@ -106,7 +200,7 @@ the recording says *Clicked*, the guide says **Click**.
   .docx and the recording is injected into that document, screenshots embedded.
   See `templates/corporate-sop.md` and `templates/corporate-sop.docx`.
 
-## Install
+## Install (original upstream edition)
 
 1. Download **`StepsRecorder-Setup-<version>.exe`** from
    [the latest release](https://github.com/Bunbob41/BetterStepsRecorder/releases/latest).
@@ -122,8 +216,8 @@ Get-FileHash StepsRecorder-Setup-0.1.0.exe -Algorithm SHA256
 ```
 
 > **Windows will warn you the first time.** The binary is not code-signed yet,
-> so SmartScreen shows "Windows protected your PC" — choose **More info** then
-> **Run anyway**. Some endpoint protection may also object: a tool that hooks
+> so SmartScreen may show "Windows protected your PC". Verify the source and
+> follow your organization’s security policies; do not bypass protections. Some endpoint protection may also object: a tool that hooks
 > input, takes screenshots and writes them to disk looks, structurally, like a
 > keylogger. That is a fair thing for antivirus to be suspicious of, which is
 > why the source is here to audit.
@@ -149,15 +243,13 @@ machine — there is no account, no telemetry and no network use of any kind.
    them and Ctrl+Z puts them back.
 4. **Export** — HTML, PDF, Markdown, Word, or your own template.
 
-Recordings save continuously to `Documents\StepRecordings` (configurable). There
-is no Save button because there is nothing to save: every step is on disk as it
-is captured. Name a recording in the field at the top left; the app opens onto
+Recordings save continuously to `Documents\StepRecordings` (configurable). Every step is on disk as it is captured. In the German edition, an explicit project save additionally creates or updates a portable editable `.bsrproj` snapshot. Name a recording in the field at the top left; the app opens onto
 your recent recordings so you can pick one up again.
 
 Exports can carry your organisation's name, logo and a footer — set them in
 Settings.
 
-## Building from source
+## Building from source (upstream installer and development mode)
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Node 20+.
 

@@ -93,10 +93,10 @@ function buildData(session, { title, brand, redactionSummary, voice = 'imperativ
   });
 
   return {
-    title: title || session.name || 'Recorded procedure',
+    title: title || session.name || 'Aufgezeichnete Arbeitsanweisung',
     doc_id: docId(session, when),
     timestamp: when.toISOString(),
-    date: when.toLocaleDateString(),
+    date: when.toLocaleDateString('de-DE'),
     target_app: dominantApp(included) || 'Not recorded',
     user_id: os.userInfo().username,
     os_environment: `${os.type()} ${os.release()}`,

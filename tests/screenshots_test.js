@@ -49,8 +49,8 @@ console.log('\nthe 412MB recording:');
   check('before is the real total', Math.round(p.before / MB) === 432);
   check('after is far smaller', p.after < 40 * MB);
   check('and now it embeds', s.canEmbed(p.after));
-  check('the user is told what happened', /re-encoded/.test(s.describe(p)));
-  check('with both sizes named', /432MB to 2[0-9]MB/.test(s.describe(p)));
+  check('the user is told what happened', /neu kodiert/.test(s.describe(p)));
+  check('with both sizes named', /432MB auf 2[0-9]MB/.test(s.describe(p)));
 }
 
 console.log('\nwhen re-encoding is not enough:');
@@ -88,9 +88,9 @@ console.log('\nadvising on a recording that is paying for PNG:');
 {
   const game = s.advise({ files: heavy, sizeOf: heavySize, format: 'png' });
   check('a recording of 3D frames is flagged', game !== null);
-  check('the total is named', /432MB/.test(game.message));
-  check('and the cost per screenshot', /4\.1MB per screenshot/.test(game.message));
-  check('it points at the setting', /Settings/.test(game.message));
+  check('the total is named', /432 MB/.test(game.message));
+  check('and the cost per screenshot', /4\.1MB pro Screenshot/.test(game.message));
+  check('it points at the setting', /Einstellungen/.test(game.message));
 }
 
 console.log('\nand staying quiet otherwise:');

@@ -2,61 +2,61 @@
 
 ```
 ====================================================================
-COMPANY:        <!-- PARSER_HOOK: INJECT_ORGANISATION -->
-DOCUMENT ID:    <!-- PARSER_HOOK: INJECT_DOC_ID -->
+UNTERNEHMEN:        <!-- PARSER_HOOK: INJECT_ORGANISATION -->
+DOKUMENT-ID:    <!-- PARSER_HOOK: INJECT_DOC_ID -->
 VERSION:        1.0
-EFFECTIVE DATE: <!-- PARSER_HOOK: INJECT_DATE -->
-REVIEW DATE:    ____________________
-PREPARED BY:    <!-- PARSER_HOOK: INJECT_USER_ID -->
-APPROVED BY:    ____________________
+GÜLTIG AB: <!-- PARSER_HOOK: INJECT_DATE -->
+PRÜFDATUM:    ____________________
+ERSTELLT VON:    <!-- PARSER_HOOK: INJECT_USER_ID -->
+FREIGEGEBEN VON:    ____________________
 ====================================================================
 ```
 
-> Fields left blank are for a person to complete. The recorder fills in only
-> what it observed; a review date and an approval are judgements it cannot make.
+> Leere Felder sind manuell auszufüllen. Das Programm ergänzt nur aufgezeichnete
+> Informationen; Prüftermine und Freigaben müssen Menschen festlegen.
 
 ---
 
-## 1. PURPOSE
+## 1. ZWECK
 
-State the primary objective of this procedure and the problem it solves.
+Beschreibe das Hauptziel dieses Verfahrens und das Problem, das es löst.
 
-*This document was produced from a recorded execution of the procedure in
-<!-- PARSER_HOOK: INJECT_TARGET_APP -->, comprising
-<!-- PARSER_HOOK: INJECT_STEP_COUNT --> steps.*
+*Dieses Dokument entstand aus einer aufgezeichneten Durchführung in
+<!-- PARSER_HOOK: INJECT_TARGET_APP -->, mit
+<!-- PARSER_HOOK: INJECT_STEP_COUNT --> Schritten.*
 
-## 2. SCOPE
+## 2. GELTUNGSBEREICH
 
-Define the boundaries: where the process starts and ends, and who it applies to.
+Lege fest, wo der Prozess beginnt und endet und für wen er gilt.
 
-* **Includes:** the actions performed during the recorded session.
-* **Excludes:** anything not captured — hardware operations, work done in other
-  systems, and manual overrides.
+* **Enthalten:** Aktionen während der aufgezeichneten Sitzung.
+* **Nicht enthalten:** Nicht aufgezeichnete Aktionen, Hardwarevorgänge, Arbeiten in anderen
+  Systemen und manuelle Eingriffe.
 
-## 3. ROLES & RESPONSIBILITIES
+## 3. ROLLEN UND VERANTWORTLICHKEITEN
 
-| Role | Responsibility |
+| Rolle | Verantwortung |
 | :--- | :--- |
-| Performer | <!-- PARSER_HOOK: INJECT_USER_ID --> |
-| Environment | <!-- PARSER_HOOK: INJECT_OS_ENVIRONMENT --> |
-| Process owner | ____________________ |
-| Approver | ____________________ |
+| Ausführende Person | <!-- PARSER_HOOK: INJECT_USER_ID --> |
+| Systemumgebung | <!-- PARSER_HOOK: INJECT_OS_ENVIRONMENT --> |
+| Prozessverantwortliche Person | ____________________ |
+| Freigabe | ____________________ |
 
-## 4. DEFINITIONS & ACRONYMS
+## 4. BEGRIFFE UND ABKÜRZUNGEN
 
-Terms used by the recorder when describing what happened:
+Begriffe zur Beschreibung der aufgezeichneten Aktionen:
 
-| Term | Meaning |
+| Begriff | Bedeutung |
 | :--- | :--- |
-| Click / Right-click / Double-click | A mouse button pressed and released on a control. |
-| Drag | A button held while the pointer moves between two points. |
-| Type | A value entered into a field, recorded per field rather than per keystroke. |
-| Press | A named key or a modifier chord such as Ctrl+S. |
-| Password | Typing occurred in a masked field; the contents were never recorded. |
+| Klick / Rechtsklick / Doppelklick | Maustaste auf einem Steuerelement gedrückt und losgelassen. |
+| Ziehen | Maustaste beim Verschieben gedrückt gehalten. |
+| Eingabe | Wert in einem Feld, pro Feld statt pro Tastendruck aufgezeichnet. |
+| Drücken | Taste oder Tastenkombination wie Strg+S. |
+| Passwort | Eingabe in einem maskierten Feld; der Inhalt wurde nicht aufgezeichnet. |
 
-Add any terminology specific to your industry or system below.
+Ergänze hier branchenspezifische Begriffe.
 
-## 5. STEP-BY-STEP PROCEDURE
+## 5. SCHRITT-FÜR-SCHRITT-ANLEITUNG
 
 <!-- PARSER_HOOK: START_STEPS -->
 {{text_block}}
@@ -65,31 +65,31 @@ Add any terminology specific to your industry or system below.
 
 <!-- PARSER_HOOK: END_STEPS -->
 
-## 6. QUALITY CONTROL & COMPLIANCE CHECKPOINTS
+## 6. QUALITÄTSKONTROLLE UND PRÜFPUNKTE
 
-Define the verification steps, metrics or regulatory requirements that apply.
-The recorder cannot know these; they are stated by the process owner.
+Lege Prüfschritte, Kennzahlen oder regulatorische Anforderungen fest.
+Diese sind von der prozessverantwortlichen Person anzugeben.
 
-| Checkpoint | Requirement | Verified by |
+| Prüfpunkt | Anforderung | Geprüft von |
 | :--- | :--- | :--- |
 | | | |
 
-### 6.1 Data handling during capture
+### 6.1 Datenverarbeitung während der Aufnahme
 
-Applied to this recording: <!-- PARSER_HOOK: INJECT_REDACTION_SUMMARY -->
+Für diese Aufnahme angewendet: <!-- PARSER_HOOK: INJECT_REDACTION_SUMMARY -->
 
-Password fields are suppressed at the point of capture and their contents are
-never written to disk. Values shaped like card or national-insurance numbers are
-masked even in ordinary fields. Any further redaction was performed by the
-author and is described above.
+Passwortinhalte werden bei der Aufnahme unterdrückt und nicht gespeichert.
+Werte im Format von Karten- oder Sozialversicherungsnummern werden auch in
+normalen Feldern maskiert. Weitere Unkenntlichmachungen wurden durch die
+erstellende Person vorgenommen und sind oben angegeben.
 
-## 7. REVISION HISTORY
+## 7. VERSIONSHISTORIE
 
-| Version | Date | Description of Change | Author | Approver |
+| Version | Datum | Beschreibung der Änderung | Autor | Freigabe |
 | :--- | :--- | :--- | :--- | :--- |
-| 1.0 | <!-- PARSER_HOOK: INJECT_DATE --> | Initial release, captured from <!-- PARSER_HOOK: INJECT_TARGET_APP --> | <!-- PARSER_HOOK: INJECT_USER_ID --> | |
+| 1.0 | <!-- PARSER_HOOK: INJECT_DATE --> | Erstfassung, aufgezeichnet in <!-- PARSER_HOOK: INJECT_TARGET_APP --> | <!-- PARSER_HOOK: INJECT_USER_ID --> | |
 
 ---
 
-*Generated <!-- PARSER_HOOK: INJECT_TIMESTAMP --> on
+*Erstellt <!-- PARSER_HOOK: INJECT_TIMESTAMP --> unter
 <!-- PARSER_HOOK: INJECT_OS_ENVIRONMENT -->.*

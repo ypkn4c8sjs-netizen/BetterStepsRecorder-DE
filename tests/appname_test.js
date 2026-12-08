@@ -130,11 +130,11 @@ console.log('\na name its own program shipped damaged is cleaned for display:');
 
 console.log('\nwhat an action is called on screen:');
 {
-  check('a left click is a Click', a.actionWord('leftClick') === 'Click');
-  check('a right click', a.actionWord('rightClick') === 'Right-click');
-  check('a double click', a.actionWord('doubleClick') === 'Double-click');
-  check('a drag', a.actionWord('drag') === 'Drag');
-  check('keys', a.actionWord('keyPress') === 'Keyboard');
+  check('a left click is a Click', a.actionWord('leftClick') === 'Klick');
+  check('a right click', a.actionWord('rightClick') === 'Rechtsklick');
+  check('a double click', a.actionWord('doubleClick') === 'Doppelklick');
+  check('a drag', a.actionWord('drag') === 'Ziehen');
+  check('keys', a.actionWord('keyPress') === 'Tastatureingabe');
   // The engine is newer than any list here.
   check('an action this version has not heard of still reads as words',
         a.actionWord('middleClick') === 'Middle click');

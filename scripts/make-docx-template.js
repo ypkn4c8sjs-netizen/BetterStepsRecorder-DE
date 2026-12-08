@@ -42,72 +42,65 @@ function table(rows) {
 }
 
 const body = [
-  p('Corporate Standard Operating Procedure', { style: 'Title' }),
+  p("Standardarbeitsanweisung (SOP)", { style: 'Title' }),
 
-  p('DOCUMENT METADATA', { style: 'Heading1' }),
-  p('SOP Name: {{title}}'),
-  p('Document ID: {{doc_id}}'),
-  p('Version: 1.0 (Generated)'),
-  p('Effective Date: {{timestamp}}'),
-  p('System / Application: {{target_app}}'),
-  p('Organisation: {{organisation}}'),
+  p("DOKUMENTMETADATEN", { style: 'Heading1' }),
+  p("SOP-Name: {{title}}"),
+  p("Dokument-ID: {{doc_id}}"),
+  p("Version: 1.0 (erstellt)"),
+  p("Gültig ab: {{timestamp}}"),
+  p("System / Anwendung: {{target_app}}"),
+  p("Organisation: {{organisation}}"),
 
-  p('1. CONTEXT', { style: 'Heading1' }),
-  p('1.1 Purpose', { style: 'Heading2' }),
-  p('This procedure defines the sequence of actions captured during the target '
-    + 'process execution, to ensure consistency and compliance across the '
-    + 'organisation.'),
-  p('1.2 Roles & Responsibilities', { style: 'Heading2' }),
-  p('Primary Performer: {{user_id}}'),
-  p('System Environment: {{os_environment}}'),
+  p("1. KONTEXT", { style: 'Heading1' }),
+  p("1.1 Zweck", { style: 'Heading2' }),
+  p("Diese Arbeitsanweisung beschreibt die aufgezeichnete Abfolge von Handlungen, um einheitliche und regelkonforme Abläufe in der Organisation sicherzustellen."),
+  p("1.2 Rollen und Verantwortlichkeiten", { style: 'Heading2' }),
+  p("Ausführende Person: {{user_id}}"),
+  p("Systemumgebung: {{os_environment}}"),
 
-  p('2. CONTENT', { style: 'Heading1' }),
-  p('2.1 Prerequisites', { style: 'Heading2' }),
-  p('Ensure you have the credentials and environment configuration required by '
-    + 'the target application before you begin.'),
-  p('2.2 Step-by-Step Instructions', { style: 'Heading2' }),
+  p("2. INHALT", { style: 'Heading1' }),
+  p("2.1 Voraussetzungen", { style: 'Heading2' }),
+  p("Stelle vor Beginn sicher, dass die erforderlichen Zugangsdaten und Einstellungen der Zielanwendung vorliegen."),
+  p("2.2 Schritt-für-Schritt-Anleitung", { style: 'Heading2' }),
 
   // The repeated block. Everything between FOR and END-FOR is emitted per step.
   //
   // Two branches, because a heading is not a step: it takes the document's own
   // Heading3 style so an author's phases sit inside this template's numbering
   // rather than being printed as another bold line of body text.
-  p('{{FOR s IN steps}}'),
-  p('{{IF $s.isSection}}'),
-  p('{{$s.description}}', { style: 'Heading3' }),
-  p('{{END-IF}}'),
-  p('{{IF !$s.isSection}}'),
-  p('{{$s.label}}{{$s.description}}', { bold: true, spacing: 60 }),
-  p('{{IMAGE shot($s)}}', { spacing: 240 }),
-  p('{{END-IF}}'),
-  p('{{END-FOR s}}'),
+  p("{{FOR s IN steps}}"),
+  p("{{IF $s.isSection}}"),
+  p("{{$s.description}}", { style: 'Heading3' }),
+  p("{{END-IF}}"),
+  p("{{IF !$s.isSection}}"),
+  p("{{$s.label}}{{$s.description}}", { bold: true, spacing: 60 }),
+  p("{{IMAGE shot($s)}}", { spacing: 240 }),
+  p("{{END-IF}}"),
+  p("{{END-FOR s}}"),
 
-  p('3. CONSISTENCY', { style: 'Heading1' }),
-  p('3.1 Event Terminology', { style: 'Heading2' }),
-  p('LEFT_CLICK / RIGHT_CLICK / DOUBLECLICK: mouse button pressed and released.'),
-  p('DRAG: button held while the pointer moves between two points.'),
-  p('KEYTEXT: a value typed into the focused field, recorded per field rather '
-    + 'than per keystroke.'),
-  p('KEYPRESS: a named key or a modifier chord.'),
-  p('PASSWORD: typing occurred in a masked field; the contents were not recorded.'),
+  p("3. KONSISTENZ", { style: 'Heading1' }),
+  p("3.1 Begriffe zu Aktionen", { style: 'Heading2' }),
+  p("LEFT_CLICK / RIGHT_CLICK / DOUBLECLICK: Maustaste gedrückt und losgelassen."),
+  p("DRAG: Maustaste beim Verschieben des Mauszeigers gedrückt gehalten."),
+  p("KEYTEXT: Eingabewert im aktiven Feld, pro Feld statt pro Tastendruck aufgezeichnet."),
+  p("KEYPRESS: Benannte Taste oder Tastenkombination."),
+  p("PASSWORD: Eingabe in einem maskierten Feld; der Inhalt wurde nicht aufgezeichnet."),
 
-  p('4. COMPLIANCE', { style: 'Heading1' }),
-  p('4.1 Security & Privacy', { style: 'Heading2' }),
-  p('Applied to this recording: {{redaction_summary}}'),
-  p('Password fields are suppressed at capture and their contents are never '
-    + 'written to disk. Card and national-insurance shaped values typed into '
-    + 'ordinary fields are masked automatically. Any further redaction is the '
-    + "author's responsibility and is listed above."),
+  p("4. COMPLIANCE", { style: 'Heading1' }),
+  p("4.1 Sicherheit und Datenschutz", { style: 'Heading2' }),
+  p("Für diese Aufnahme angewendet: {{redaction_summary}}"),
+  p("Passwortfelder werden bei der Aufnahme unterdrückt; ihre Inhalte werden nicht gespeichert. Werte im Format von Karten- oder Sozialversicherungsnummern werden auch in normalen Feldern automatisch maskiert. Weitere Schwärzungen liegen in der Verantwortung des Autors und sind oben aufgeführt."),
 
-  p('4.2 Revision History', { style: 'Heading2' }),
+  p("4.2 Versionshistorie", { style: 'Heading2' }),
   table([
-    ['Version', 'Date', 'Description of Changes', 'Author'],
-    ['1.0', '{{date}}', 'Captured procedure, {{step_count}} steps', '{{user_id}}'],
+    ['Version', 'Datum', 'Beschreibung der Änderungen', 'Autor'],
+    ['1.0', '{{date}}', 'Aufgezeichnete Arbeitsanweisung, {{step_count}} Schritte', '{{user_id}}'],
   ]),
   p(''),
-  p('4.3 Approvals & Sign-Offs', { style: 'Heading2' }),
-  p('Authorised Approver Signature: ___________________________'),
-  p('Date: ___________________________'),
+  p('4.3 Freigaben und Unterschriften', { style: 'Heading2' }),
+  p('Unterschrift der freigabeberechtigten Person: ___________________________'),
+  p('Datum: ___________________________'),
   p('{{footer}}', { italic: true }),
 ].join('');
 

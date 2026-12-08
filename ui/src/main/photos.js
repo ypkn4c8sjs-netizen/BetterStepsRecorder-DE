@@ -25,6 +25,8 @@
  * smaller copy for the document, and is not allowed to be the reason the
  * full-sized one no longer exists.
  */
+const { systemProblem } = require('./messages');
+const log = require('./log');
 const fs = require('node:fs');
 const path = require('node:path');
 const { nativeImage } = require('electron');
@@ -64,17 +66,17 @@ function looksLikeAPhoto(file) {
 function convert(file, { longEdge = LONG_EDGE, quality = QUALITY } = {}) {
   const ext = extensionOf(file);
   if (KNOWN_UNREADABLE.has(ext)) {
-    return { error: `${path.basename(file)} is ${ext.slice(1).toUpperCase()}, `
-                  + `which Windows cannot open here. Save it as JPEG first.` };
+    return { error: `${path.basename(file)} hat das Format ${ext.slice(1).toUpperCase()}, `
+                  + `das Windows hier nicht öffnen kann. Speichere es zuerst als JPEG.` };
   }
   if (!READABLE.has(ext)) {
-    return { error: `${path.basename(file)} is not an image this can read.` };
+    return { error: `${path.basename(file)} ist kein unterstütztes Bild.` };
   }
 
   try {
     let img = nativeImage.createFromPath(file);
     if (img.isEmpty()) {
-      return { error: `${path.basename(file)} could not be read - it may be damaged.` };
+      return { error: `${path.basename(file)} konnte nicht gelesen werden – möglicherweise beschädigt.` };
     }
 
     // Downscale only, and by the LONG edge: a photograph held the tall way is
@@ -89,11 +91,12 @@ function convert(file, { longEdge = LONG_EDGE, quality = QUALITY } = {}) {
 
     const data = img.toJPEG(quality);
     if (!data || !data.length) {
-      return { error: `${path.basename(file)} could not be converted.` };
+      return { error: `${path.basename(file)} konnte nicht konvertiert werden.` };
     }
     return { data, ext: '.jpg', size: img.getSize() };
   } catch (err) {
-    return { error: `${path.basename(file)} could not be read: ${err.message}` };
+    log.error(err);
+    return { error: `${path.basename(file)} konnte nicht gelesen werden: ${systemProblem(err)}` };
   }
 }
 

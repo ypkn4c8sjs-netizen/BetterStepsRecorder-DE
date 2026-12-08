@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {Session}=require('../ui/src/main/session');
+const project=require('../ui/src/main/project');
+const {applyEntry}=require('../ui/src/main/history');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bsr-project-test-'));
+try {
+ const a=new Session(path.join(dir,'a'));a.rename('Ticket');
+ const png=Buffer.from('89504e470d0a1a0a000102','hex');
+ fs.writeFileSync(path.join(a.dir,'steps','a.png'),png);
+ a.addStep({id:'1',text:'Alt 1',screenshot:'steps/a.png'});
+ a.addStep({id:'2',text:'Alt 2',screenshot:'steps/a.png'});
+ a.addStep({id:'3',text:'Alt 3'});
+ const b=new Session(path.join(dir,'b'));b.rename('Teil');
+ fs.writeFileSync(path.join(b.dir,'steps','b.png'),png);
+ b.addStep({id:'1',text:'Neu',screenshot:'steps/b.png',redacted:true,marks:[{id:'m'}]});
+ fs.mkdirSync(path.join(b.dir,'.trash'));fs.writeFileSync(path.join(b.dir,'.trash','secret'),'SECRET');
+ const file=path.join(dir,'Teil.bsrproj');project.save(b,file);
+ assert.ok(!fs.readFileSync(file,'utf8').includes('SECRET'));
+ const packed=project.read(file),opened=project.open(packed,path.join(dir,'library'));
+ assert.equal(opened.name,'Teil');assert.equal(opened.steps[0].redacted,true);
+ assert.deepEqual(fs.readFileSync(path.join(opened.dir,opened.steps[0].screenshot)),png);
+ const result=project.insert(a,packed,'1',['2']);
+ assert.deepEqual(a.steps.map(s=>s.text),['Alt 1','Neu','Alt 3']);
+ assert.notEqual(result.steps[0].id,'1');
+ assert.equal(result.steps[0].marks[0].id,'m');
+ const entry={type:'group',entries:[{type:'restoreSteps',removals:result.removals},{type:'removeSteps',ids:result.steps.map(s=>s.id)}]};
+ const undo=applyEntry(a,entry);assert.ok(undo.ok);assert.deepEqual(a.steps.map(s=>s.text),['Alt 1','Alt 2','Alt 3']);
+ const redo=applyEntry(a,undo.inverse);assert.ok(redo.ok);assert.deepEqual(a.steps.map(s=>s.text),['Alt 1','Neu','Alt 3']);
+ assert.throws(()=>project.insert(a,packed,null,['1','3']),/zusammenhängenden/);
+ project.insert(a,packed,'1');assert.deepEqual(a.steps.map(s=>s.text),['Alt 1','Neu','Neu','Alt 3']);
+ console.log('Projektdatei, Datenschutz, Import, Einfügen, Ersetzen, Undo und Redo bestanden.');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}

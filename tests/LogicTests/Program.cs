@@ -38,19 +38,19 @@ var window = new WindowInfo("Billing", "app.exe", new RectInfo(0, 0, 100, 100));
 var field = new TargetInfo("Customer Name", "Edit", "txtName");
 
 Check("typing names the field",
-    StepDescriber.DescribeKey("Typed \"ACME\"", field, window)
-        == "Typed \"ACME\" into the \"Customer Name\" field in \"Billing\"");
+    StepDescriber.DescribeKey("Eingegeben: \"ACME\"", field, window)
+        == "Eingegeben: \"ACME\" in das Feld \"Customer Name\" in \"Billing\"");
 Check("a key press does not read as going *into* a field",
-    !StepDescriber.DescribeKey("Pressed Enter", field, window).Contains("into"));
+    !StepDescriber.DescribeKey("Gedrückt: Enter", field, window).Contains("in das Feld"));
 Check("key press still names the window",
-    StepDescriber.DescribeKey("Pressed Enter", field, window)
-        == "Pressed Enter in \"Billing\"");
+    StepDescriber.DescribeKey("Gedrückt: Enter", field, window)
+        == "Gedrückt: Enter in \"Billing\"");
 Check("a window-level target is not treated as a field",
-    !StepDescriber.DescribeKey("Typed \"x\"", new TargetInfo("Billing", "Window", null), window)
+    !StepDescriber.DescribeKey("Eingegeben: \"x\"", new TargetInfo("Billing", "Window", null), window)
         .Contains("field"));
 Check("password wording never mentions content or length",
-    StepDescriber.DescribeKey("Entered password", field, window)
-        == "Entered password in \"Billing\"");
+    StepDescriber.DescribeKey("Passwort eingegeben", field, window)
+        == "Passwort eingegeben in \"Billing\"");
 
 Console.WriteLine("");
 Console.WriteLine("UIA naming (the text-box content leak):");
@@ -126,7 +126,7 @@ Check("password activity is reported", taken.WasSecret);
 st = new TypingState();
 st.BeginFocus(box, isSecret: true);
 foreach (var c in "hunter") st.Append(c, t0);
-st.Take();                                   // idle flush emits "Entered password"
+st.Take();                                   // idle flush emits "Passwort eingegeben"
 foreach (var c in "2secret") st.Append(c, t0);
 taken = st.Take();
 Check("a flush does not un-secret the field", taken.Text.Length == 0);

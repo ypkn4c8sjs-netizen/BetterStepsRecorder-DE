@@ -20,7 +20,9 @@
     "test:window": "electron ../tests/window_test.js",
     "test:composite": "electron ../tests/composite_test.js",
     "test:photos": "electron ../tests/photos_image_test.js",
-    "test:diagrams": "electron ../tests/diagrams_test.js"
+    "test:diagrams": "electron ../tests/diagrams_test.js",
+    "dist:portable": "npm run stamp && npm run build:capture && electron-builder --win portable --x64",
+    "shots:de": "electron ../scripts/shots-de.js"
   },
   "devDependencies": {
     "electron": "^34.0.0",
@@ -73,6 +75,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Steps Recorder"
+    },
+    "portable": {
+      "artifactName": "BetterStepsRecorder_DE_Portable.exe",
+      "requestExecutionLevel": "user"
     }
   },
   "dependencies": {

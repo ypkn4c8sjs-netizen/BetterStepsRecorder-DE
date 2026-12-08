@@ -16,6 +16,14 @@ const path = require('node:path');
  */
 
 const IMPERATIVE = [
+  [/^Angeklickt:/, 'Klicke auf'],
+  [/^Rechtsklick:/, 'Rechtsklick auf'],
+  [/^Doppelklick:/, 'Doppelklick auf'],
+  [/^Gezogen:/, 'Ziehe'],
+  [/^Eingegeben:/, 'Gib ein:'],
+  [/^Gedrückt:/, 'Drücke'],
+  [/^Passwort eingegeben/, 'Gib dein Passwort ein'],
+  [/^Bedient:/, 'Bediene'],
   [/^Clicked\b/, 'Click'],
   [/^Right-clicked\b/, 'Right-click'],
   [/^Double-clicked\b/, 'Double-click'],
@@ -165,7 +173,7 @@ function buildHtml(session, { title, embedImages = true, brand = null,
                              voice = 'imperative', imageSrc = null,
                              markerOpts = {}, legend = [] }) {
   const steps = exportable(session);
-  const generated = new Date().toLocaleString();
+  const generated = new Date().toLocaleString('de-DE');
 
   let n = 0;
   const describe = windowTracker();
@@ -228,7 +236,7 @@ function buildHtml(session, { title, embedImages = true, brand = null,
       </div>
       ${context && describe.changed ? `<p class="context">${context}</p>` : ''}
       ${src ? `<figure class="shot">
-        <img src="${src}" alt="Step ${i + 1}" loading="lazy" />
+        <img src="${src}" alt="Schritt ${i + 1}" loading="lazy" />
         ${marksHtml}
         ${markerHtml}
       </figure>` : ''}
@@ -236,7 +244,7 @@ function buildHtml(session, { title, embedImages = true, brand = null,
   }).join('');
 
   return `<!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -329,16 +337,16 @@ function buildHtml(session, { title, embedImages = true, brand = null,
         ${brand && brand.name ? `<p class="brand">${escapeHtml(brand.name)}</p>` : ''}
       </div>
     </header>
-    <p class="meta">${countSteps(steps)} step${countSteps(steps) === 1 ? '' : 's'} · ${escapeHtml(generated)}</p>
+    <p class="meta">${countSteps(steps)} Schritt${countSteps(steps) === 1 ? '' : 'e'} · ${escapeHtml(generated)}</p>
     ${legend.length ? `<dl class="legend">
-      <dt class="legend-title">What the highlighting means</dt>
+      <dt class="legend-title">Bedeutung der Hervorhebungen</dt>
       ${legend.map((h) => `<dd><span class="swatch" style="background:${h.fill}"></span>${
         escapeHtml(h.name)} — ${escapeHtml(h.meaning || 'no meaning set')}</dd>`).join('')}
     </dl>` : ''}
     <ol>${body}</ol>
     <footer>${brand && brand.footer
       ? escapeHtml(brand.footer) + ' &middot; '
-      : ''}Recorded with Steps Recorder.</footer>
+      : ''}Aufgezeichnet mit Steps Recorder.</footer>
   </div>
 </body>
 </html>`;
@@ -350,10 +358,10 @@ function buildMarkdown(session, { title, imageDir, brand = null,
   const lines = [`# ${title}`, ''];
   if (brand && brand.name) lines.push(`*${brand.name}*`, '');
   lines.push(...['',
-                 `${countSteps(steps)} step${countSteps(steps) === 1 ? '' : 's'}`, '']);
+                 `${countSteps(steps)} Schritt${countSteps(steps) === 1 ? '' : 'e'}`, '']);
 
   if (legend.length) {
-    lines.push('**What the highlighting means**', '');
+    lines.push('**Bedeutung der Hervorhebungen**', '');
     for (const line of legendLines(legend)) lines.push(`* ${line}`);
     lines.push('');
   }
@@ -387,7 +395,7 @@ function buildMarkdown(session, { title, imageDir, brand = null,
 
     if (step.screenshot && fs.existsSync(path.join(session.dir, step.screenshot))) {
       // Relative path so the document works in a git wiki or a docs folder.
-      lines.push(`![Step ${i + 1}](${imageDir}/${path.basename(step.screenshot)})`, '');
+      lines.push(`![Schritt ${i + 1}](${imageDir}/${path.basename(step.screenshot)})`, '');
     }
   });
 

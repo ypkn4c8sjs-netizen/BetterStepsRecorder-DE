@@ -20,17 +20,17 @@ const err = (code, message = `${code}: something, open 'C:\\Users\\You\\guide.do
 console.log('a file held open by another program:');
 {
   const said = fileProblem(err('EBUSY'), { action: 'export the guide' });
-  check('says what was being done', said.startsWith('Could not export the guide'), said);
-  check('says why', /open in another program/.test(said), said);
-  check('and what to do about it', /Close it there and try again/.test(said), said);
+  check('says what was being done', said.startsWith('Fehler beim Vorgang „Anleitung exportieren“'), said);
+  check('says why', /in einem anderen Programm geöffnet/.test(said), said);
+  check('and what to do about it', /Schließe sie dort und versuche es erneut/.test(said), said);
 }
 
 console.log('\nthe other common causes each say what to do:');
 {
-  check('protected or held open', /Close the file, or choose a different folder/.test(fileProblem(err('EPERM'))));
-  check('not allowed to write there', /Choose a different folder/.test(fileProblem(err('EACCES'))));
-  check('a full disk', /the disk is full/.test(fileProblem(err('ENOSPC'))));
-  check('a folder that has gone', /no longer there/.test(fileProblem(err('ENOENT'))));
+  check('protected or held open', /Schließe die Datei oder wähle einen anderen Ordner/.test(fileProblem(err('EPERM'))));
+  check('not allowed to write there', /Wähle einen anderen Ordner/.test(fileProblem(err('EACCES'))));
+  check('a full disk', /Der Datenträger ist voll/.test(fileProblem(err('ENOSPC'))));
+  check('a folder that has gone', /existiert nicht mehr/.test(fileProblem(err('ENOENT'))));
 }
 
 console.log('\nwhat never reaches the window:');
@@ -45,9 +45,9 @@ console.log('\nwhat never reaches the window:');
 console.log('\nwhat is not known is not guessed at:');
 {
   const said = fileProblem(err('EWHATEVER'), { action: 'save the photo' });
-  check('an unfamiliar cause says where the details are', /The details are in the log/.test(said), said);
-  check('as does no error at all', /The details are in the log/.test(fileProblem(undefined)));
-  check('and the action defaults to something sensible', fileProblem(null).startsWith('Could not save the file'));
+  check('an unfamiliar cause says where the details are', /Details stehen im Protokoll/.test(said), said);
+  check('as does no error at all', /Details stehen im Protokoll/.test(fileProblem(undefined)));
+  check('and the action defaults to something sensible', fileProblem(null).startsWith('Vorgang „Datei speichern“ fehlgeschlagen'));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

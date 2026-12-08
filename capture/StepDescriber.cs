@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace BetterSteps.Capture;
 
 internal static class StepDescriber
@@ -15,11 +17,11 @@ internal static class StepDescriber
 
         var verb = action switch
         {
-            "leftClick"   => "Clicked",
-            "rightClick"  => "Right-clicked",
-            "doubleClick" => "Double-clicked",
-            "drag"        => "Dragged",
-            _             => "Interacted with",
+            "leftClick"   => "Angeklickt:",
+            "rightClick"  => "Rechtsklick:",
+            "doubleClick" => "Doppelklick:",
+            "drag"        => "Gezogen:",
+            _             => "Bedient:",
         };
 
         var what = DescribeTarget(target);
@@ -37,7 +39,7 @@ internal static class StepDescriber
                     && target.ControlType is not ("Window" or "Pane" or "TitleBar")
                     && !string.IsNullOrWhiteSpace(target.Name)
                     && !string.Equals(target.Name, window?.Title, StringComparison.Ordinal)
-            ? $" into the \"{target.Name}\" field"
+            ? $" in das Feld \"{target.Name}\""
             : "";
 
         var where = window is not null && !string.IsNullOrWhiteSpace(window.Title)
@@ -45,33 +47,46 @@ internal static class StepDescriber
             : "";
 
         // "Pressed Enter into the X field" reads wrong; only typing goes *into*.
-        if (!phrase.StartsWith("Typed", StringComparison.Ordinal)) field = "";
+        if (!phrase.StartsWith("Eingegeben:", StringComparison.Ordinal)) field = "";
 
         return $"{phrase}{field}{where}";
     }
 
+    internal static string KeyLabel(string label) =>
+        string.Join("+", label.Split('+').Select(part => part switch
+        {
+            "Ctrl" => "Strg", "Shift" => "Umschalt", "Win" => "Windows",
+            "Backspace" => "Rücktaste", "Enter" => "Eingabetaste",
+            "Tab" => "Tabulator", "Esc" => "Esc",
+            "Page Up" => "Bild auf", "Page Down" => "Bild ab",
+            "End" => "Ende", "Home" => "Pos1", "Insert" => "Einfg",
+            "Delete" => "Entf", "Left" => "Pfeil links", "Right" => "Pfeil rechts",
+            "Up" => "Pfeil hoch", "Down" => "Pfeil runter",
+            _ => part,
+        }));
+    
     private static string? DescribeTarget(TargetInfo? t)
     {
         if (t is null) return null;
 
         var noun = t.ControlType switch
         {
-            "Button"      => "button",
-            "Edit"        => "text box",
-            "CheckBox"    => "checkbox",
-            "RadioButton" => "radio button",
-            "ComboBox"    => "dropdown",
-            "MenuItem"    => "menu item",
-            "TabItem"     => "tab",
-            "Hyperlink"   => "link",
-            "ListItem"    => "list item",
-            "TreeItem"    => "tree item",
+            "Button"      => "Schaltfläche",
+            "Edit"        => "Textfeld",
+            "CheckBox"    => "Kontrollkästchen",
+            "RadioButton" => "Optionsfeld",
+            "ComboBox"    => "Auswahlliste",
+            "MenuItem"    => "Menüeintrag",
+            "TabItem"     => "Registerkarte",
+            "Hyperlink"   => "Link",
+            "ListItem"    => "Listeneintrag",
+            "TreeItem"    => "Baumeintrag",
             _             => null,
         };
 
         if (!string.IsNullOrWhiteSpace(t.Name))
-            return noun is null ? $"\"{t.Name}\"" : $"the \"{t.Name}\" {noun}";
+            return noun is null ? $"\"{t.Name}\"" : $"{noun} \"{t.Name}\"";
 
-        return noun is null ? null : $"a {noun}";
+        return noun is null ? null : $"{noun}";
     }
 }

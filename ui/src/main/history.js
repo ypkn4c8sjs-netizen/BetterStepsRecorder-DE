@@ -44,6 +44,7 @@ const BATCH_MS = 500;
 /** Every stash token an entry is holding, so an evicted one frees its files. */
 function tokensOf(entry) {
   if (!entry) return [];
+  if (entry.type === 'group') return entry.entries.flatMap(tokensOf);
   if (entry.type === 'restoreSteps') {
     return (entry.removals || []).map((r) => r.token).filter(Boolean);
   }
@@ -57,9 +58,18 @@ function tokensOf(entry) {
  * gone missing is a thing to explain, not a crash.
  */
 function applyEntry(session, entry) {
-  if (!session || !entry) return { ok: false, error: 'Nothing to undo.' };
+  if (!session || !entry) return { ok: false, error: 'Nichts rückgängig zu machen.' };
 
   switch (entry.type) {
+    case 'group': {
+      const entries = [];
+      for (const part of entry.entries) {
+        const result = applyEntry(session, part);
+        if (!result.ok) return result;
+        entries.unshift(result.inverse);
+      }
+      return {ok:true, inverse:{type:'group', entries}};
+    }
     // ---- a deletion, going back -------------------------------------------
     case 'restoreSteps': {
       const ids = [];
@@ -79,7 +89,7 @@ function applyEntry(session, entry) {
         const gone = session.removeStep(id);
         if (gone) removals.push(gone);
       }
-      if (!removals.length) return { ok: false, error: 'Those steps are no longer here.' };
+      if (!removals.length) return { ok: false, error: 'Diese Schritte sind nicht mehr vorhanden.' };
       return { ok: true, inverse: { type: 'restoreSteps', removals } };
     }
 
@@ -94,7 +104,7 @@ function applyEntry(session, entry) {
         before.push({ id: c.id, was: step.text, wasEdited: Boolean(step.textEdited) });
         session.updateStep(c.id, { text: c.was, textEdited: c.wasEdited });
       }
-      if (!before.length) return { ok: false, error: 'Those steps are no longer here.' };
+      if (!before.length) return { ok: false, error: 'Diese Schritte sind nicht mehr vorhanden.' };
       return { ok: true, inverse: { type: 'retext', changes: before } };
     }
 
@@ -114,7 +124,7 @@ function applyEntry(session, entry) {
         before.push({ id: c.id, was: now });
         session.updateStep(c.id, { ...c.was });
       }
-      if (!before.length) return { ok: false, error: 'Those steps are no longer here.' };
+      if (!before.length) return { ok: false, error: 'Diese Schritte sind nicht mehr vorhanden.' };
       return { ok: true, inverse: { type: 'patchStep', changes: before } };
     }
 
@@ -123,7 +133,7 @@ function applyEntry(session, entry) {
       // Recorded as the move that puts it back, so its opposite is the same
       // move the other way.
       if (typeof session.reorder !== 'function' || !session.reorder(entry.from, entry.to)) {
-        return { ok: false, error: 'That step has moved since.' };
+        return { ok: false, error: 'Dieser Schritt wurde inzwischen verschoben.' };
       }
       return { ok: true, inverse: { type: 'reorder', from: entry.to, to: entry.from } };
     }
@@ -131,13 +141,13 @@ function applyEntry(session, entry) {
     // ---- pixels: a blur, an annotation, or a crop --------------------------
     case 'pixels': {
       const step = session.steps.find((s) => s.id === entry.id);
-      if (!step) return { ok: false, error: 'That step is no longer here.' };
+      if (!step) return { ok: false, error: 'Dieser Schritt ist nicht mehr vorhanden.' };
 
       // Swap rather than restore: putting the original back must keep the
       // edited one, or there is nothing to redo with.
       const displaced = session.swap(entry.token, entry.screenshot);
       if (!displaced && entry.token) {
-        return { ok: false, error: 'The original screenshot is no longer available.' };
+        return { ok: false, error: 'Der ursprüngliche Screenshot ist nicht mehr verfügbar.' };
       }
 
       const now = {
@@ -177,7 +187,7 @@ function applyEntry(session, entry) {
     // ---- the marks drawn on a screenshot -----------------------------------
     case 'marks': {
       const step = session.steps.find((s) => s.id === entry.id);
-      if (!step) return { ok: false, error: 'That step is no longer here.' };
+      if (!step) return { ok: false, error: 'Dieser Schritt ist nicht mehr vorhanden.' };
 
       // The list as it stands becomes the inverse, so undo and redo are the
       // same traversal run in opposite directions - the rule invariant 20 is
@@ -191,7 +201,7 @@ function applyEntry(session, entry) {
     // ---- where the click indicator sits ------------------------------------
     case 'marker': {
       const step = session.steps.find((s) => s.id === entry.id);
-      if (!step) return { ok: false, error: 'That step is no longer here.' };
+      if (!step) return { ok: false, error: 'Dieser Schritt ist nicht mehr vorhanden.' };
 
       // Both halves of what the marker is: where it sits and whether it is
       // shown. Restoring one and not the other would put the step back into a
@@ -214,7 +224,7 @@ function applyEntry(session, entry) {
     // ---- a whole step swapped: re-recorded, or its picture replaced --------
     case 'restep': {
       const cur = session.steps.find((s) => s.id === entry.id);
-      if (!cur) return { ok: false, error: 'That step is no longer here.' };
+      if (!cur) return { ok: false, error: 'Dieser Schritt ist nicht mehr vorhanden.' };
 
       // A copy of the picture on screen now, taken before anything moves, so
       // the opposite entry can put it back.
@@ -222,7 +232,7 @@ function applyEntry(session, entry) {
       if (entry.token && entry.step && entry.step.screenshot
           && !session.restore(entry.token, entry.step.screenshot)) {
         if (curToken) session.discard(curToken);
-        return { ok: false, error: 'The earlier picture is no longer available.' };
+        return { ok: false, error: 'Das vorherige Bild ist nicht mehr verfügbar.' };
       }
       session.setStep(entry.id, entry.step);
       return { ok: true,
@@ -230,7 +240,7 @@ function applyEntry(session, entry) {
     }
 
     default:
-      return { ok: false, error: 'That change cannot be undone.' };
+      return { ok: false, error: 'Diese Änderung kann nicht rückgängig gemacht werden.' };
   }
 }
 
