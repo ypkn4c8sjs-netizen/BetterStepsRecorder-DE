@@ -35,8 +35,9 @@ red ring on the option that was chosen.">
 
 The original application was developed by **Bunbob41** and is distributed under
 the MIT license. This is an independent, community-oriented adaptation prepared
-by Doncalzone with AI-assisted development. It is not an official upstream
-release and does not imply endorsement by the original maintainer.
+by **Don Calzone** in collaboration with **Rüdiger (ChatGPT)**. It is not an
+official upstream release and does not imply endorsement by the original
+maintainer.
 
 Baseline: upstream version 0.2.4, commit
 [`95d07b25aff0302afdb4618a574ac990cace619b`](https://github.com/Bunbob41/BetterStepsRecorder/commit/95d07b25aff0302afdb4618a574ac990cace619b).
@@ -101,6 +102,13 @@ below are retained as upstream documentation.
   foreign-language text is not translated automatically.
 
 ### Contributions and credits
+
+**German Community Edition V7 — Don Calzone & Rüdiger**
+
+- **Don Calzone** — project initiator, feature concepts, requirements, feedback and Windows testing.
+- **Rüdiger (ChatGPT)** — AI-assisted source code modifications, German localization, implementation and documentation.
+- **Bunbob41 and upstream contributors** — original BetterStepsRecorder application and upstream development.
+
 
 Contributions, testing reports and improvements are welcome. Use the original
 project as the upstream reference, keep the original copyright and MIT license,
