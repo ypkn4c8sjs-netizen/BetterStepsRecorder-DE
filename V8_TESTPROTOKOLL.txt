@@ -1,0 +1,54 @@
+  ok    annotate_test.js          109 passed, 0 failed
+  ok    appname_test.js           48 passed, 0 failed
+  ok    archive_test.js           29 passed, 0 failed
+  ok    bounds_test.js            19 passed, 0 failed
+  ok    build_info_test.js        26 passed, 0 failed
+  ok    bytes_test.js             16 passed, 0 failed
+  ok    crop_test.js              43 passed, 0 failed
+  ok    dictation_test.js         15 passed, 0 failed
+  FAIL  docx_test.js              (did not finish)
+        FAILED: Error: Cannot find module 'docx-templates'
+            '/workspace/scratch/5a30df8ce2b9/v8/BetterStepsRecorder-master/tests/docx_test.js'
+          ]
+        }
+  ok    export_test.js            78 passed, 0 failed
+  ok    find_test.js              36 passed, 0 failed
+  ok    format_test.js            37 passed, 0 failed
+  ok    history_test.js           80 passed, 0 failed
+  ok    invariants_test.js        171 passed, 0 failed
+  FAIL  latex_compile_test.js     (did not finish)
+        FAIL the fragment compiles
+        FAIL and produces a PDF
+        FAIL and the engine reports pages written
+        FAIL as many pages as a document with two figures in it needs
+        }
+        
+        Node.js v24.22.3
+  ok    latex_test.js             74 passed, 0 failed
+  ok    library_test.js           27 passed, 0 failed
+  ok    localization_de_test.js   5 passed, 0 failed
+  ok    marker_test.js            67 passed, 0 failed
+  ok    messages_test.js          16 passed, 0 failed
+  FAIL  paths_test.js             19 passed, 2 failed
+        FAIL an absolute path is refused outright
+        FAIL an absolute one is not
+  ok    photos_test.js            19 passed, 0 failed
+  ok    pixelate_test.js          
+  ok    project_test.js           
+  ok    renderer_wiring_test.js   5 passed, 0 failed
+  ok    screenshots_test.js       34 passed, 0 failed
+  ok    sections_test.js          40 passed, 0 failed
+  ok    session_test.js           159 passed, 0 failed
+  ok    settings_test.js          18 passed, 0 failed
+  ok    shortcuts_test.js         27 passed, 0 failed
+  ok    sidecar_test.js           22 passed, 0 failed
+  ok    system_problem_de_test.js 7 passed, 0 failed
+  ok    template_test.js          49 passed, 0 failed
+  ok    templates_lib_test.js     22 passed, 0 failed
+  ok    texzip_test.js            10 passed, 0 failed
+  ok    v8_export_test.js         6 passed, 0 failed
+  ok    v8_layers_test.js         9 passed, 0 failed
+  ok    v8_richtext_test.js       36 passed, 0 failed
+
+35/38 suites, 1380 checks — 3 FAILED
+Needing a window: npm run test:window, npm run test:composite, npm run test:photos, npm run test:diagrams (from ui/)

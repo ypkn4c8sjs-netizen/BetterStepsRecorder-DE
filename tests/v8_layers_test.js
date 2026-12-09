@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const L=require('../ui/src/renderer/layers');
+const A=require('../ui/src/renderer/annotate');
+const R=require('../ui/src/renderer/richtext');
+const rect={x:70,y:40,w:20,h:20};
+assert.deepEqual(L.destination(rect),{x:60,y:40,w:40,h:40});
+assert(L.isLayer({tool:'pip'}));
+assert(L.isMask({tool:'pixelate'}));
+const m={id:'a',tool:'zoom',rect:L.destination(rect),sourceRect:rect,connector:'corners',rendered:'data:image/png;base64,AAAA'};
+const svg=A.svgAll([m],1920,1080);
+assert(svg.includes('<image href="data:image/png;base64,AAAA"'));
+assert.equal((svg.match(/<line /g)||[]).length,2);
+assert(!A.svgAll([{...m,rendered:'javascript:evil'}],1920,1080).includes('javascript:'));
+assert(R.html('**Fett** *kursiv* __unter__ ~~durch~~ ==mark==').includes('<strong>Fett</strong>'));
+assert(R.html('- A\n- B').includes('<ul><li>A</li><li>B</li></ul>'));
+assert(R.html('<script>alert(1)</script>').includes('&lt;script&gt;'));
+console.log('9 passed, 0 failed');

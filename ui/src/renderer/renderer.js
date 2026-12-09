@@ -411,6 +411,7 @@ async function select(id) {
 
   showPane('step');
   el.text.value = step.text || '';
+  requestAnimationFrame(resizeDetailText);
   el.exclude.checked = !!step.excluded;
 
   const isSection = BsrSections.isSection(step);
@@ -419,6 +420,8 @@ async function select(id) {
   for (const t of ['blur', 'pixelate', 'crop', 'box', 'ellipse', 'arrow', 'highlight']) {
     el[t].hidden = isNote;
   }
+  for(const id of ['btn-strip-x','btn-strip-y','strip-gap','btn-strip-reset']) $(id).hidden=isNote;
+  $('btn-strip-reset').disabled=!step.stripOriginal;
   if (isNote && armedTool) armTool(armedTool);   // disarm: nothing to draw on
 
   el.text.placeholder = isSection ? 'Benenne diesen Abschnitt'
@@ -509,7 +512,24 @@ function markerPos(step) {
  * The alternative, drawing them here and again in each export, is how a preview
  * starts lying.
  */
+let layerPreviewSerial=0;
 function placeMarks(step) {
+  const serial=++layerPreviewSerial;
+  const raw=(step&&step.marks)||[];
+  if(raw.some(BsrLayers.isLayer)) {
+    Promise.all(raw.map(async m=>{
+      if(!BsrLayers.isLayer(m))return m;
+      try{
+        const src=m.tool==='image'?null:steps.find(s=>s.id===m.sourceId);
+        const data=m.tool==='image'?m.data:await window.bsr.shotData(src.screenshot);
+        const masks=src?steps.filter(s=>s.screenshot===src.screenshot).flatMap(s=>(s.marks||[]).filter(BsrLayers.isMask)):[];
+        return {...m,rendered:await BsrLayers.renderCrop(data,m.sourceRect,masks)};
+      }catch{return m;}
+    })).then(marks=>{if(serial===layerPreviewSerial&&selectedId===step.id)paintMarks({...step,marks});});
+  }
+  paintMarks(step);
+}
+function paintMarks(step) {
   const marks = (step && step.marks) || [];
   if (!marks.length || !el.shot.naturalWidth) {
     el.marks.replaceChildren();
@@ -517,7 +537,8 @@ function placeMarks(step) {
     return;
   }
 
-  const svg = BsrAnnotate.svgAll(marks, el.shot.naturalWidth, el.shot.naturalHeight,
+  const ordered=[...marks.filter(m=>!BsrLayers.isMask(m)),...marks.filter(BsrLayers.isMask)];
+  const svg = BsrAnnotate.svgAll(ordered, el.shot.naturalWidth, el.shot.naturalHeight,
                                  { selected: selectedMarkId });
   // Parsed rather than assigned: innerHTML with text that came off somebody's
   // screen is how a window title gets to write elements. This produces nodes
@@ -990,6 +1011,7 @@ el.suGo.addEventListener('click', async () => {
   const intent = {
     name: el.suName.value.trim(),
     purpose,
+    descriptionStyle: $('su-description-style').value,
     templatePath: purpose === 'sop' ? el.suTemplate.value : '',
     scopePids: pid ? [Number(pid)] : [],
     scopeLabel: pid
@@ -1303,7 +1325,53 @@ async function flushText() {
   renderList();
 }
 
+$('rich-toolbar').addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});
+$('rich-toolbar').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const t=el.text,a=t.selectionStart,z=t.selectionEnd,selected=t.value.slice(a,z);
+  if(b.dataset.link){
+    const dlg=$('rich-link-dlg');dlg.dataset.a=a;dlg.dataset.z=z;dlg.dataset.step=selectedId;
+    $('rich-link-text').value=selected;$('rich-link-url').value='';$('rich-link-error').textContent='';dlg.showModal();return;
+  } else if(b.dataset.align){
+    const start=t.value.lastIndexOf('\n',a-1)+1;let end=t.value.indexOf('\n',z);if(end<0)end=t.value.length;
+    const value=t.value.slice(start,end).split('\n').map(l=>'[align:'+b.dataset.align+']'+l.replace(/^\[align:(left|center|right|justify)\]/,'')).join('\n');
+    t.setRangeText(value,start,end,'select');
+  } else if(b.dataset.clear){
+    if(a!==z)t.setRangeText(BsrRichText.plain(selected),a,z,'select');
+    else t.value=BsrRichText.plain(t.value);
+  } else if(b.dataset.prefix){
+    const start=t.value.lastIndexOf('\n',a-1)+1;
+    t.setRangeText(t.value.slice(start,z).split('\n').map((line,i)=>(b.dataset.prefix==='1. '?(i+1)+'. ':b.dataset.prefix)+line).join('\n'),start,z,'end');
+  } else {
+    const wrap=b.dataset.wrap,end=b.dataset.end||wrap;
+    if(selected.startsWith(wrap)&&selected.endsWith(end)&&selected.length>=wrap.length+end.length)t.setRangeText(selected.slice(wrap.length,-end.length),a,z,'select');
+    else {t.setRangeText(wrap+selected+end,a,z,'select');
+      if(!selected)t.setSelectionRange(a+wrap.length,a+wrap.length);}
+  }
+  t.focus();t.dispatchEvent(new Event('input'));
+});
+$('rich-size').addEventListener('change',()=>{
+  const size=Number($('rich-size').value),t=el.text,a=t.selectionStart,z=t.selectionEnd;
+  if(BsrRichText.sizes.includes(size)){const pre='[size:'+size+']';t.setRangeText(pre+t.value.slice(a,z)+'[/size]',a,z,'select');if(a===z)t.setSelectionRange(a+pre.length,a+pre.length);t.focus();t.dispatchEvent(new Event('input'));}
+  $('rich-size').value='';
+});
+$('rich-link-cancel').addEventListener('click',()=>$('rich-link-dlg').close());
+$('rich-link-dlg').querySelector('form').addEventListener('submit',e=>{
+  e.preventDefault();const dlg=$('rich-link-dlg'),url=BsrRichText.safeLink($('rich-link-url').value),label=$('rich-link-text').value.trim();
+  if(!url||!label){$('rich-link-error').textContent='Bitte eine gültige HTTP-/HTTPS-Adresse und einen Text eingeben.';return;}
+  if(dlg.dataset.step===selectedId){el.text.setRangeText('[link:'+encodeURIComponent(url)+']'+label+'[/link]',Number(dlg.dataset.a),Number(dlg.dataset.z),'select');el.text.dispatchEvent(new Event('input'));}
+  dlg.close();el.text.focus();
+});
+$('rich-preview').addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault();});
+function resizeDetailText() {
+  const preview=$('rich-preview');
+  preview.hidden=!BsrRichText.formatted(el.text.value);
+  preview.innerHTML=BsrRichText.html(el.text.value);
+  el.text.style.height = 'auto';
+  el.text.style.height = Math.min(360, Math.max(48, el.text.scrollHeight + 4)) + 'px';
+}
 el.text.addEventListener('input', () => {
+  resizeDetailText();
   if (!selectedId) return;
   pendingText = { id: selectedId, text: el.text.value };
   clearTimeout(saveTimer);
@@ -1443,7 +1511,7 @@ window.bsr.onError((m) => {
   if (state !== 'idle') recordingFinished();
   else setState('idle');
   showNotice('Bei der Aufnahme trat ein schwerwiegender Fehler auf. Versuche es erneut. Falls er erneut '
-           + 'auftritt, starte Steps Recorder neu. Details stehen im Protokoll.');
+           + 'auftritt, starte Better Steps Recorder DE neu. Details stehen im Protokoll.');
 });
 
 /**
@@ -1487,7 +1555,7 @@ function paintBlocked(m) {
   const name = BsrAppName.friendly(m.process, '') || 'dieses Programm';
   el.cBlocked.textContent = `${name} nicht erfassbar: läuft als Administrator`;
   el.cBlocked.title = `${name} läuft als Administrator. Windows verhindert, dass `
-    + `Steps Recorder dessen Aktionen erfasst.`;
+    + `Better Steps Recorder DE dessen Aktionen erfasst.`;
   showNotice(`Klicks in ${name} wurden nicht erfasst, da die Anwendung als Administrator lief. `
     + `Windows verhindert den Zugriff. Starte ${name} ohne erhöhte Rechte `
     + `oder bitte die IT um Freigabe.`);
@@ -1840,6 +1908,14 @@ function libraryRow(r, query) {
 
   row.append(name, meta, count);
   row.addEventListener('click', () => openRecording(r.dir));
+  row.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    showContext(e.clientX, e.clientY, [
+      {label:'Aus Vorschau entfernen', run: () => { const hidden = hiddenRecordings(); hidden.add(r.dir); localStorage.setItem('bsr.hiddenRecordings', JSON.stringify([...hidden])); renderLibrary(); }},
+      {label:'Speicherort öffnen', run: async () => { const result = await window.bsr.libraryManage(r.dir, 'reveal'); if (!result.ok) showNotice(result.error); }},
+      {label:'Aufnahme in Papierkorb verschieben', run: async () => { if (!window.confirm('Diese Aufnahme in den Papierkorb verschieben? Exportierte Projektdateien bleiben erhalten.')) return; const result = await window.bsr.libraryManage(r.dir, 'trash'); if (!result.ok) showNotice(result.error); else renderLibrary(); }}
+    ]);
+  });
 
   // The lines that matched, so a recording can be recognised without opening
   // it, and each one opens the recording at that step.
@@ -1918,6 +1994,7 @@ let librarySearchAt = 0;
 // thirteenth recording could only be found by searching for it.
 const LIBRARY_RECENT = 12;
 let libraryShowAll = false;
+function hiddenRecordings() { try { return new Set(JSON.parse(localStorage.getItem('bsr.hiddenRecordings') || '[]')); } catch { return new Set(); } }
 
 async function renderLibrary() {
   const query = el.libraryQuery.value.trim();
@@ -1929,7 +2006,9 @@ async function renderLibrary() {
   const stamp = ++librarySearchAt;
 
   if (!query) {
-    const rows = await window.bsr.listLibrary();
+    const allRows = await window.bsr.listLibrary();
+    const hidden = hiddenRecordings();
+    const rows = allRows.filter(r => !hidden.has(r.dir));
     if (stamp !== librarySearchAt) return;
     paintUsage();
     el.libraryHeading.textContent = 'Letzte Aufnahmen';
@@ -1938,6 +2017,7 @@ async function renderLibrary() {
     el.libraryEmpty.hidden = rows.length > 0;
     const shown = libraryShowAll ? rows : rows.slice(0, LIBRARY_RECENT);
     for (const r of shown) el.libraryList.append(libraryRow(r, ''));
+    if (allRows.length > rows.length) { const b = document.createElement('button'); b.className = 'library-more'; b.textContent = 'Ausgeblendete Aufnahmen wieder anzeigen'; b.onclick = () => { localStorage.removeItem('bsr.hiddenRecordings'); renderLibrary(); }; el.libraryList.append(b); }
     if (rows.length > shown.length) {
       const more = document.createElement('button');
       more.type = 'button';
@@ -2650,7 +2730,7 @@ el.wrap.addEventListener('contextmenu', (e) => {
     ? BsrAnnotate.markAt(step.marks, at.x, at.y)
     : null;
   const NAMES = { box: 'box', ellipse: 'ring', arrow: 'arrow',
-                  highlight: 'highlight', text: 'label' };
+                  highlight: 'Hervorhebung', text: 'Beschriftung', blur: 'Datenschutzmaske', pixelate: 'Pixelmaske' };
   const hitName = hitMark ? (NAMES[hitMark.tool] || 'mark') : '';
 
   const withoutHit = () => (step.marks || []).filter((m) => m.id !== hitMark.id);
@@ -2684,6 +2764,9 @@ el.wrap.addEventListener('contextmenu', (e) => {
       // the click marker made an eleven-line menu in which the two arrows -
       // the drawn one and the recorded one - were five lines apart and read
       // identically.
+      ...(['box','ellipse','arrow'].includes(hitMark.tool) ? [{ label: 'Linienstärke', items: [1,2,4,6,8,12,16,20].map(w => ({ label: `${w} px`, chosen: hitMark.strokeWidth === w, run: () => commitMarks(step, step.marks.map(m => m.id === hitMark.id ? {...m, strokeWidth:w} : m)) })) }] : []),
+      ...(hitMark.tool === 'pixelate' ? [{label:'Pixelgröße', items:[8,16,24,32,48,64,96].map(w=>({label:w+' px',chosen:hitMark.strength===w,run:()=>commitMarks(step,step.marks.map(m=>m.id===hitMark.id?{...m,strength:w}:m))}))}] : []),
+      ...(hitMark.tool==='zoom'?[{label:'Vergrößerung',items:[1.5,2,3,4].map(f=>({label:f+'×',chosen:hitMark.factor===f,run:()=>commitMarks(step,step.marks.map(m=>m.id===hitMark.id?{...m,factor:f,rect:{...BsrLayers.destination(m.sourceRect,f),x:Math.min(m.rect.x,100-BsrLayers.destination(m.sourceRect,f).w),y:Math.min(m.rect.y,100-BsrLayers.destination(m.sourceRect,f).h)}}:m))}))},{label:'Führungslinien',items:[['corners','Zwei Linien'],['single','Einzellinie'],['arrow','Pfeil'],['funnel','Trichter'],['none','Keine']].map(([v,label])=>({label,chosen:hitMark.connector===v,run:()=>commitMarks(step,step.marks.map(m=>m.id===hitMark.id?{...m,connector:v}:m))}))}]:[]),
       { label: 'Farbe ändern',
         items: palette().map((c) => ({
           label: c.name,
@@ -2956,7 +3039,7 @@ let armedTool = null;
 // which as icons rather than words would be the only clue there is.
 const TOOL_BUTTONS = () => ({
   blur: el.blur, pixelate: el.pixelate, box: el.box, ellipse: el.ellipse,
-  arrow: el.arrow, highlight: el.highlight, text: el.textTool, crop: el.crop,
+  arrow: el.arrow, highlight: el.highlight, text: el.textTool, crop: el.crop, stripX:$('btn-strip-x'),stripY:$('btn-strip-y'), zoom: $('btn-zoom'), pip: $('btn-pip'),
 });
 
 /** The highlighter colour in force, remembered between sessions. */
@@ -3001,7 +3084,7 @@ function showPreview(on) {
  * the arrow will point, and dragging a circle showed its bounding rectangle.
  */
 function previewDrag(from, to) {
-  const rectTools = armedTool === 'box' || armedTool === 'highlight'
+  const rectTools = ['zoom','pip','stripX','stripY'].includes(armedTool) || armedTool === 'box' || armedTool === 'highlight'
                  || armedTool === 'blur' || armedTool === 'pixelate' || armedTool === 'crop' || armedTool === 'text';
   // The single owner of which of the two is on screen. Nothing else may set
   // these: the version that shipped had the mousedown handler re-showing the
@@ -3010,6 +3093,7 @@ function previewDrag(from, to) {
   // Crop keeps what is inside the rectangle; every other rectangle tool acts
   // on it. The selection is drawn inverted so the two cannot be confused.
   el.selection.classList.toggle('cropping', armedTool === 'crop');
+  el.selection.classList.toggle('strip-cut', ['stripX','stripY'].includes(armedTool));
   showPreview(!rectTools);
   if (rectTools) return;
 
@@ -3056,7 +3140,7 @@ let dragStart = null;
 // alternative was deleting it and typing it again.
 
 const MARK_NAMES = { box: 'Rechteck', ellipse: 'Kreis', arrow: 'Pfeil',
-                     highlight: 'Hervorheben', text: 'Beschriftung' };
+                     highlight: 'Hervorheben', text: 'Beschriftung', zoom:'Detailvergrößerung', pip:'Bildausschnitt', image:'Bild', blur:'Datenschutzmaske', pixelate:'Pixelmaske' };
 
 let selectedMarkId = null;
 let markMove = null;
@@ -3626,6 +3710,13 @@ for (const name of ['box', 'ellipse', 'arrow', 'text']) {
   TOOL_BUTTONS()[name].addEventListener('contextmenu', (e) => {
     e.preventDefault();
     el.hueMenu.replaceChildren();
+    if (name !== 'text') {
+      for (const w of [1,2,4,6,8,12,16,20]) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = `Linienstärke: ${w} px`;
+        b.addEventListener('click', () => { localStorage.setItem('bsr.stroke.' + name, String(w)); el.hueMenu.hidden = true; if (armedTool !== name) armTool(name); });
+        el.hueMenu.append(b);
+      }
+    }
 
     for (const colour of BsrAnnotate.COLOURS) {
       const b = document.createElement('button');
@@ -3717,7 +3808,7 @@ el.wrap.addEventListener('mousedown', (e) => {
   // draws a box for the words to wrap inside. Which of the two is decided when
   // the mouse is let go.
   const r = el.shot.getBoundingClientRect();
-  if (armedTool === 'pixelate' && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return;
+  if (['pixelate','blur','zoom','pip','stripX','stripY'].includes(armedTool) && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return;
   dragStart = { x: e.clientX - r.left, y: e.clientY - r.top };
   Object.assign(el.selection.style, { left: `${dragStart.x}px`, top: `${dragStart.y}px`,
                                       width: '0px', height: '0px' });
@@ -3738,6 +3829,8 @@ window.addEventListener('mousemove', (e) => {
     height: `${Math.abs(y - dragStart.y)}px`,
   });
 
+  if (armedTool === 'stripX') Object.assign(el.selection.style,{top:'0px',height:r.height+'px'});
+  if (armedTool === 'stripY') Object.assign(el.selection.style,{left:'0px',width:r.width+'px'});
   // The whole point of the preview: redrawn as the pointer moves. Without this
   // the circle and the arrow were drawn once, at zero size, and never again.
   previewDrag(dragStart, { x, y });
@@ -3776,6 +3869,7 @@ window.addEventListener('mouseup', async (e) => {
   // `sel`, not `rect`: applyCrop works in the displayed box's own terms. And
   // `r.width` from up there, measured with the drag - not re-measured later,
   // which is a different number if anything reflowed in between.
+  if (['stripX','stripY'].includes(armedTool)) {await applyStrip(sel,r.width,r.height,armedTool==='stripX'?'x':'y');return;}
   if (armedTool === 'crop') { await applyCrop(sel, r.width); return; }
 
   if (!BsrAnnotate.isDeliberate(armedTool, rect, from, to)) return;
@@ -3798,6 +3892,31 @@ window.addEventListener('mouseup', async (e) => {
  * main process cuts the step's `frame` by the same proportion, and the marker
  * - a percentage of that frame - goes on pointing at the same thing.
  */
+async function applyStrip(sel,dw,dh,axis){
+  const step=steps.find(s=>s.id===selectedId);if(!step?.screenshot)return;
+  try{
+    const original=await window.bsr.shotData(step.screenshot);const img=new Image();
+    await new Promise((ok,fail)=>{img.onload=ok;img.onerror=fail;img.src=original;});
+    const scale=axis==='x'?img.naturalWidth/dw:img.naturalHeight/dh;
+    const start=(axis==='x'?sel.left:sel.top)*scale,end=start+(axis==='x'?sel.width:sel.height)*scale;
+    const gap=Number(promptStripGap());
+    const p=BsrStrip.plan({width:img.naturalWidth,height:img.naturalHeight},axis,start,end,gap);
+    if(!p){showNotice('Bitte einen inneren Streifen markieren; beide Seiten müssen erhalten bleiben.');return;}
+    if(!confirm('Markierten Streifen entfernen und die übrigen Bereiche zusammenfügen?'))return;
+    const c=document.createElement('canvas');BsrStrip.draw(c,img,p);
+    const r=await window.bsr.cropStep(step.id,c.toDataURL('image/png'),{strip:p}, {width:p.width,height:p.height});
+    if(!r?.ok){showNotice(r?.error||'Schnitt fehlgeschlagen.');return;}
+    steps[steps.indexOf(step)]=r.step;if(['stripX','stripY'].includes(armedTool))armTool(armedTool);select(step.id);
+  }catch{showNotice('Streifen konnte nicht entfernt werden.');}
+}
+$('btn-strip-reset').addEventListener('click',async()=>{
+  const step=steps.find(s=>s.id===selectedId);if(!step?.stripOriginal)return;
+  if(!confirm('Bild vor dem ersten Streifenschnitt wiederherstellen? Spätere Bildbearbeitungen gehen dabei verloren. Datenschutzmasken vorher prüfen.'))return;
+  const r=await window.bsr.cropStep(step.id,null,{restoreStrip:true},null);
+  if(!r?.ok){showNotice(r?.error||'Wiederherstellung fehlgeschlagen.');return;}
+  steps[steps.indexOf(step)]=r.step;select(step.id);
+});
+function promptStripGap(){return Number($('strip-gap').value)||0;}
 async function applyCrop(sel, displayedWidth) {
   const step = steps.find((s) => s.id === selectedId);
   if (!step) return;
@@ -3856,6 +3975,7 @@ function markFromDrag(tool, { sel, from, to }, displayedWidth, displayedHeight) 
     id: `mk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     tool,
     colour: tool === 'highlight' ? highlightId : markColour,
+    ...(['box','ellipse','arrow'].includes(tool) && Number(localStorage.getItem('bsr.stroke.' + tool)) > 0 ? {strokeWidth: Number(localStorage.getItem('bsr.stroke.' + tool))} : {}),
   };
 
   if (tool === 'arrow') {
@@ -3885,22 +4005,44 @@ async function commitMarks(step, marks) {
   return true;
 }
 
+let copiedLayer=null;
+$('btn-paste-layer').addEventListener('click',async()=>{
+  const step=steps.find(s=>s.id===selectedId);
+  if(!step?.screenshot||!copiedLayer){showNotice('Bitte zuerst einen Bildausschnitt kopieren.');return;}
+  await commitMarks(step,[...(step.marks||[]),{id:'mk-'+crypto.randomUUID(),tool:'pip',colour:'red',...copiedLayer,rect:{x:5,y:5,w:35,h:35}}]);
+});
+$('btn-image-layer').addEventListener('click',()=>$('layer-file').click());
+$('layer-file').addEventListener('change',async()=>{
+  const step=steps.find(s=>s.id===selectedId),file=$('layer-file').files[0];
+  $('layer-file').value='';
+  if(!step?.screenshot||!file)return;
+  if(file.size>20*1024*1024){showNotice('Bild ist größer als 20 MB.');return;}
+  try{
+    const reader=new FileReader();const data=await new Promise((ok,fail)=>{reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(file);});
+    const png=await BsrLayers.renderCrop(data,null,[]);
+    const image=new Image();await new Promise((ok,fail)=>{image.onload=ok;image.onerror=fail;image.src=png;});
+    const h=Math.min(60,30*image.naturalHeight/image.naturalWidth*el.shot.naturalWidth/el.shot.naturalHeight);
+    await commitMarks(step,[...(step.marks||[]),{id:'mk-'+crypto.randomUUID(),tool:'image',colour:'red',data:png,rect:{x:5,y:5,w:30,h}}]);
+  }catch{showNotice('Bild konnte nicht geladen werden.');}
+});
 async function applyMark(tool, drag, displayedWidth, displayedHeight) {
   const step = steps.find((s) => s.id === selectedId);
   if (!step) return;
 
-  // A box, a ring, an arrow or a highlight is DATA now: it can be deleted,
-  // recoloured or moved afterwards, and it is burned into the pixels only on
-  // the way into a document that cannot layer anything over a picture.
-  if (tool !== 'blur' && tool !== 'pixelate') {
-    const mark = markFromDrag(tool, drag, displayedWidth, displayedHeight);
-    await commitMarks(step, [...(step.marks || []), mark]);
-    return;
+  const mark = markFromDrag(tool, drag, displayedWidth, displayedHeight);
+  if(tool==='pip'){
+    copiedLayer={sourceId:step.id,sourceRect:mark.rect};
+    armTool(tool);showNotice('Ausschnitt kopiert. Öffne den Zielschritt und klicke auf +.');return;
   }
-
-  // Blur is the exception, and always will be. It destroys the pixels on
-  // purpose: a redacted guide whose screenshot still holds the data is a lie.
-  await applyPixels(tool, drag, displayedWidth, displayedHeight);
+  if(tool==='zoom'){
+    mark.sourceId=step.id;mark.sourceRect=mark.rect;mark.factor=2;mark.connector='corners';
+    mark.rect=BsrLayers.destination(mark.sourceRect,2);armTool(tool);
+  }
+  if (tool === 'blur' || tool === 'pixelate') {
+    mark.strength = 32;
+    showNotice('Datenschutzmaske ist editierbar. Projektdateien enthalten weiterhin Originaldaten. Erst der Dokumentexport entfernt die maskierten Bildbereiche.');
+  }
+  await commitMarks(step, [...(step.marks || []), mark]);
 }
 
 async function applyPixels(tool, { sel, from, to }, displayedWidth, displayedHeight) {
@@ -4067,14 +4209,14 @@ function paintSettings(v) {
   el.showMarker.checked = v.showClickMarker !== false;
   markerOpts = { style: el.marker.value, bold: el.markerBold.checked,
                  show: el.showMarker.checked };
-  el.format.value = v.imageFormat;
+  el.format.value = "png";
   el.quality.value = v.imageQuality;
   el.qualityVal.textContent = String(v.imageQuality);
   el.frame.value = v.imageFrame || 'window';
-  el.scale.value = Math.round(v.imageScale * 100);
-  el.scaleVal.textContent = `${Math.round(v.imageScale * 100)}%`;
+  el.scale.value = 100;
+  el.scaleVal.textContent = "100%";
   // Quality only means anything for a lossy format.
-  el.qualityField.style.display = v.imageFormat === 'jpeg' ? 'flex' : 'Keine Treffer';
+  el.qualityField.style.display = 'none';
 }
 
 /**

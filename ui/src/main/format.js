@@ -111,10 +111,10 @@ function migrate(data) {
 function refusal(data) {
   const found = versionOf(data);
   const claimed = Number.isFinite(found) ? `Version ${found}` : 'eine unbekannte Version';
-  return `Diese Aufnahme wurde mit einer neueren Version von Steps Recorder erstellt `
+  return `Diese Aufnahme wurde mit einer neueren Version von Better Steps Recorder DE erstellt `
        + `(${claimed}; diese unterstützt bis Version ${CURRENT}). `
        + `Beim Öffnen könnten Daten verloren gehen, die diese Version nicht `
-       + `versteht. Die Aufnahme bleibt unverändert. Aktualisiere Steps Recorder, um sie `
+       + `versteht. Die Aufnahme bleibt unverändert. Aktualisiere Better Steps Recorder DE, um sie `
        + `zu öffnen.`;
 }
 

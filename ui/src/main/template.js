@@ -130,7 +130,10 @@ function stepVars(step, number, imageDir, voice = 'imperative', describe = null,
 
   // Once, not per field: `describe` is a window tracker that advances on every
   // call, so asking it twice for one step yields two different strings.
-  const text = oneLine(describe ? describe(step, voice) : toImperative(step, voice));
+  const raw=describe ? describe(step, voice) : toImperative(step, voice);
+  const rich=require('../renderer/richtext');
+  const styled=(step.textEdited||isNote)&&rich.formatted(step.text);
+  const text=oneLine(styled?rich.plain(step.text):raw);
 
   return {
     number: isNote ? '' : String(number),
@@ -143,6 +146,7 @@ function stepVars(step, number, imageDir, voice = 'imperative', describe = null,
     // recording was for. A procedure handed to somebody then read as a report
     // of what one person once did rather than as instructions.
     description: text,
+    description_html: rich.html(styled?step.text:raw),
     action: (step.action || '').toUpperCase(),
     window: oneLine(step.window && step.window.title),
     process: oneLine(step.window && step.window.process),
@@ -164,7 +168,7 @@ function stepVars(step, number, imageDir, voice = 'imperative', describe = null,
     // A note keeps the emphasis it has always had here: this change is about
     // headings, and quietly restyling notes at the same time would alter every
     // guide produced from these templates for no reason anybody asked for.
-    text_block: isSection ? `### ${oneLine(step.text)}`
+    text_block: styled&&!isSection ? (isNote?'':`**${number}.**\n\n`)+rich.html(step.text) : isSection ? `### ${oneLine(step.text)}`
       : step.action === 'note' ? `**${text}**`
       : `**${number}. ${text}**`,
     // For checklist templates: the tick box belongs to a step someone performs,

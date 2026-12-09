@@ -1,14 +1,6 @@
 name: Build Windows portable EXE
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/portable.yml'
-      - 'ui/**'
-      - 'capture/**'
-      - 'scripts/**'
-      - 'templates/**'
 permissions:
   contents: read
 jobs:
@@ -39,9 +31,9 @@ jobs:
           Get-FileHash -Algorithm SHA256 $exe.FullName | Format-List
       - uses: actions/upload-artifact@v4
         with:
-          name: BetterStepsRecorder-DE-V7-Portable-Windows-x64
+          name: BetterStepsRecorder-DE-Portable-Windows-x64
           path: |
             dist/BetterStepsRecorder_DE_Portable.exe
-            BetterStepsRecorder_DE_Portable_Bedienungsanleitung.pdf
+            BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf
           if-no-files-found: error
           retention-days: 7

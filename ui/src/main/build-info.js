@@ -150,7 +150,7 @@ function summarise(info) {
   const when = info.built
     ? new Date(info.built).toLocaleString()
     : info.source;
-  const parts = [`Steps Recorder build ${info.build}`, info.version,
+  const parts = [`Better Steps Recorder DE build ${info.build}`, info.version,
                  info.commit, when];
   return parts.filter(Boolean).join(' | ');
 }

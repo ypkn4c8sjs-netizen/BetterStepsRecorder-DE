@@ -120,8 +120,20 @@ function buildData(session, { title, brand, redactionSummary, voice = 'imperativ
  */
 async function render(templatePath, session, opts = {}) {
   const { createReport } = require('docx-templates');
+  const rich=require('../renderer/richtext');
+  const {replaceDescriptions}=require('./rich-docx');
   const template = fs.readFileSync(templatePath);
   const data = buildData(session, opts);
+  const entries=new Map();
+  const actual=sections.withoutEmpty((session.steps||[]).filter(s=>!s.excluded));
+  const nonce=require('node:crypto').randomBytes(16).toString('hex');
+  data.steps.forEach((row,i)=>{
+    const step=actual[i];
+    if(step&&(step.textEdited||step.action==='note'||row.isSection)&&(rich.formatted(step.text)||String(step.text||'').includes('\n'))){
+      const token='BSRRICH'+nonce+'X'+i+'END';
+      entries.set(token,step.text);row.description=token;
+    }
+  });
 
   const widthCm = opts.imageWidthCm || DEFAULT_IMAGE_WIDTH_CM;
   const missing = [];
@@ -164,7 +176,18 @@ async function render(templatePath, session, opts = {}) {
     },
   });
 
-  return { buffer: Buffer.from(buffer), data, missing };
+  let output=Buffer.from(buffer);
+  if(entries.size){
+    const JSZip=require('jszip');
+    const zip=await JSZip.loadAsync(output);
+    for(const name of Object.keys(zip.files).filter(n=>/^word\/(document|header\d+|footer\d+)\.xml$/.test(n))){
+      const content=await zip.file(name).async('string');
+      zip.file(name,replaceDescriptions(content,entries));
+    }
+    output=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'});
+    for(const row of data.steps)if(entries.has(row.description))row.description=rich.plain(entries.get(row.description));
+  }
+  return { buffer: output, data, missing };
 }
 
 /** Intrinsic size, so a screenshot is not stretched into the wrong aspect. */

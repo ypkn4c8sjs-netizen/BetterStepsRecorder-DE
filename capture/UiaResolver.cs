@@ -151,6 +151,22 @@ internal static class UiaResolver
                 var element = AutomationElement.FromPoint(new System.Windows.Point(wx, wy));
                 if (element is null) return null;
 
+                // A custom-drawn label may sit inside a named button or menu item.
+                // Prefer that nearby actionable ancestor, never the whole window.
+                var original = element;
+                for (int depth = 0; depth < 5; depth++)
+                {
+                    var current = element.Current;
+                    var kind = current.ControlType?.ProgrammaticName?.Replace("ControlType.", "");
+                    if (current.IsPassword || UiaNaming.IsTextEntry(kind) ||
+                        kind is "Button" or "MenuItem" or "TabItem" or "ListItem" or "TreeItem" or "CheckBox" or "RadioButton" or "Hyperlink") break;
+                    if (!string.IsNullOrWhiteSpace(current.Name) && kind is not ("Text" or "Image" or "Custom" or "Pane")) break;
+                    var parent = TreeWalker.RawViewWalker.GetParent(element);
+                    if (parent is null || parent.Current.ControlType == ControlType.Window) break;
+                    element = parent;
+                }
+
+                if (string.IsNullOrWhiteSpace(element.Current.Name) && !string.IsNullOrWhiteSpace(original.Current.Name)) element = original;
                 var info = element.Current;
                 var controlType = info.ControlType?.ProgrammaticName?.Replace("ControlType.", "");
                 var automationId = string.IsNullOrWhiteSpace(info.AutomationId) ? null : info.AutomationId;
@@ -167,6 +183,15 @@ internal static class UiaResolver
                     LabelOf(element));
 
                 if (name is null && automationId is null && controlType is null) return null;
+                // Explorer exposes file/folder type through ItemType on many providers.
+                if (controlType == "ListItem")
+                {
+                    var itemType = info.ItemType ?? "";
+                    if (itemType.Equals("File folder", StringComparison.OrdinalIgnoreCase) || itemType.Equals("Dateiordner", StringComparison.OrdinalIgnoreCase) || itemType.Equals("Ordner", StringComparison.OrdinalIgnoreCase))
+                        controlType = "Folder";
+                    else if (!string.IsNullOrWhiteSpace(itemType) && (itemType.EndsWith("file", StringComparison.OrdinalIgnoreCase) || itemType.EndsWith("Datei", StringComparison.OrdinalIgnoreCase)))
+                        controlType = "File";
+                }
                 return new TargetInfo(name, controlType, automationId);
             }));
         }

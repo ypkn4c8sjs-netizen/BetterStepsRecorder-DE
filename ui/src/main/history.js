@@ -157,6 +157,7 @@ function applyEntry(session, entry) {
         cropped: step.cropped === true,
         frame: step.frame ? { ...step.frame } : null,
         markerAt: step.markerAt ? { ...step.markerAt } : null,
+        markerHidden: step.markerHidden===true,
         marks: Array.isArray(step.marks) ? step.marks.map((m) => ({ ...m })) : null,
         size: step.size ? { ...step.size } : null,
       };
@@ -170,6 +171,7 @@ function applyEntry(session, entry) {
         // Put back where the marker and the marks were on THIS picture. An
         // entry written before these were carried has neither, and undefined
         // leaves them alone rather than wiping them.
+        ...(entry.state.markerHidden !== undefined ? {markerHidden:entry.state.markerHidden} : {}),
         ...(entry.state.markerAt !== undefined
               ? { markerAt: entry.state.markerAt || undefined } : {}),
         ...(entry.state.marks !== undefined

@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const {buildHtml} = require('../ui/src/main/export');
+const session = {dir:'.', steps:[{id:'a',action:'leftClick',text:'Manuell\nZweite Zeile',textEdited:true,window:{title:'Test',process:'chrome.exe'}}]};
+const html = buildHtml(session,{title:'Anleitung',brand:{footer:'Interner Hinweis'},cleanGuide:true});
+assert(html.includes('class="cover"'));
+assert(!html.includes('<p class="context">'));
+assert(!html.includes('<p class="meta">'));
+assert(!html.includes('Aufgezeichnet mit Better Steps Recorder DE.'));
+assert(html.includes('Manuell\nZweite Zeile'));
+assert(html.includes('<footer>Interner Hinweis</footer>'));
+console.log('6 passed, 0 failed');

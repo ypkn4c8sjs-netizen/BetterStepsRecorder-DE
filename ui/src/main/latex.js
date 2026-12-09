@@ -87,6 +87,31 @@ function escape(text) {
   });
 }
 
+// Formatted lines share the same token parser as preview/Word/HTML.
+const rich=require('../renderer/richtext');
+function richLatex(text){
+  if(!rich.formatted(text))return String(text??'').split('\n').map(escape).join('\\par ');
+  let out=[],list=null;
+  function close(){if(list)out.push('\\end{'+list+'}');list=null;}
+  for(const l of rich.parse(text)){
+    const kind=l.kind==='ol'?'enumerate':l.kind==='ul'?'itemize':null;
+    if(kind!==list){close();if(kind){out.push('\\begin{'+kind+'}');list=kind;}}
+    const body=l.runs.map(r=>{
+      let t=escape(r.text);
+      for(const [key,cmd] of [['bold','textbf'],['italic','textit'],['underline','uline'],['strike','sout']])if(r[key])t='\\'+cmd+'{'+t+'}';
+      if(r.color)t='\\textcolor{'+r.color+'}{'+t+'}';
+      if(r.size)t='{\\fontsize{'+r.size+'}{'+Math.ceil(r.size*1.2)+'}\\selectfont '+t+'}';
+      if(r.link)t='\\href{'+r.link.replace(/[%#{}\\]/g,c=>({'%':'\\%','#':'\\#','{':'%7B','}':'%7D','\\':'%5C'}[c]))+'}{'+t+'}';
+      if(r.highlight)t='\\colorbox{yellow}{'+t+'}';
+      return t;
+    }).join('');
+    const align={left:'raggedright',right:'raggedleft',center:'centering',justify:'justifying'}[l.align];
+    const content=align?'{\\'+align+' '+body+'\\par}':body+'\\par';
+    out.push(kind?'\\item '+content:content);
+  }
+  close();return out.join('\n');
+}
+
 /** A label anyone can type: ASCII, no spaces, nothing TeX has to interpret. */
 function slugify(text, fallback = 'steps') {
   const s = String(text || '')
@@ -111,13 +136,14 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
                                standalone = false,
                                imageDir = null, width = 0.85 } = {}) {
   const steps = exportable(session);
+  const usesRich=steps.some(s=>(s.textEdited||s.action==='note'||sections.isSection(s))&&rich.formatted(s.text));
   const slug = slugify(title);
   const out = [];
 
   // A header in comments, because a fragment has nowhere else to say anything.
   // It survives being pasted, and it is the only place these two facts can be
   // put in front of the person who needs them.
-  out.push(`% ${escape(title)} - aufgezeichnet mit Steps Recorder.`);
+  out.push(`% ${escape(title)} - aufgezeichnet mit Better Steps Recorder DE.`);
   out.push('%');
 
   if (standalone) {
@@ -137,6 +163,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
     // to be loaded in a preamble it does not own - which is why its own header
     // explains how to turn it on.
     out.push('\\usepackage{float}');
+    if(usesRich){out.push('\\usepackage{xcolor}');out.push('\\usepackage[normalem]{ulem}');out.push('\\usepackage{hyperref}');out.push('\\usepackage{ragged2e}');}
     out.push('');
     out.push(`\\title{${escape(title)}}`);
     out.push('\\date{}');
@@ -149,6 +176,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
     out.push('% Es definiert keine Klasse und lädt keine Pakete; diese stammen aus dem Hauptdokument.');
     out.push('%');
     out.push('% Voraussetzung: \\usepackage{graphicx} in der Präambel.');
+    if(usesRich)out.push('% Für Rich-Text zusätzlich \\usepackage{xcolor} und \\usepackage[normalem]{ulem}, \\usepackage{hyperref}, \\usepackage{ragged2e} in die Präambel aufnehmen.');
     if (imageDir) out.push(`% Screenshots liegen in ./${imageDir}/ – diesen Ordner ebenfalls hochladen.`);
     if (inputName) {
       // The step everything else depends on, and the one nobody thinks to
@@ -211,7 +239,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
       // it nests correctly wherever the subsection is pasted - and one level up
       // in a document of its own, where the procedure IS the document rather
       // than a subsection of one.
-      out.push(`\\${standalone ? 'section' : 'subsubsection'}{${escape(step.text || '')}}`);
+      out.push(`\\${standalone ? 'section' : 'subsubsection'}{${escape(rich.plain(step.text || ''))}}`);
       out.push('');
       continue;
     }
@@ -219,7 +247,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
     if (step.action === 'note') {
       closeList();
       out.push('\\begin{quote}');
-      out.push(`  ${escape(step.text || '')}`);
+      out.push(`  ${richLatex(step.text || '')}`);
       out.push('\\end{quote}');
       out.push('');
       continue;
@@ -228,7 +256,7 @@ function buildLatex(session, { title, voice = 'imperative', legend = [],
     if (!open) openList();
     const text = describe(step, voice);
     n += 1;
-    out.push(`  \\item ${escape(text)}`);
+    out.push(`  \\item ${step.textEdited?richLatex(step.text):escape(text)}`);
 
     // Only when the window changed, the same rule every other export follows.
     const context = appName.friendly(step.window && step.window.process,
@@ -307,4 +335,4 @@ function writeImages({ files, images, dir, gathered = null }) {
   return names;
 }
 
-module.exports = { buildLatex, escape, slugify, gatherImages, writeImages };
+module.exports = { richLatex, buildLatex, escape, slugify, gatherImages, writeImages };

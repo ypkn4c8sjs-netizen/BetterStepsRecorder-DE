@@ -2,7 +2,7 @@
 
 <img src="ui/build/icon.png" width="96" alt="">
 
-# BetterStepsRecorder — German Community Edition (V7)
+# BetterStepsRecorder — German Community Edition (V8 Windows acceptance candidate)
 
 **Unofficial modified edition of [Bunbob41/BetterStepsRecorder](https://github.com/Bunbob41/BetterStepsRecorder), based on upstream 0.2.4.**
 
@@ -35,13 +35,12 @@ red ring on the option that was chosen.">
 
 The original application was developed by **Bunbob41** and is distributed under
 the MIT license. This is an independent, community-oriented adaptation prepared
-by **Don Calzone** in collaboration with **Rüdiger (ChatGPT)**. It is not an
-official upstream release and does not imply endorsement by the original
-maintainer.
+by Doncalzone with AI-assisted development. It is not an official upstream
+release and does not imply endorsement by the original maintainer.
 
 Baseline: upstream version 0.2.4, commit
 [`95d07b25aff0302afdb4618a574ac990cace619b`](https://github.com/Bunbob41/BetterStepsRecorder/commit/95d07b25aff0302afdb4618a574ac990cace619b).
-“V7” identifies this edition's development revision, not upstream release 7.
+“V8” identifies this edition's development revision, not upstream release 7.
 
 ### What we added or changed
 
@@ -102,13 +101,6 @@ below are retained as upstream documentation.
   foreign-language text is not translated automatically.
 
 ### Contributions and credits
-
-**German Community Edition V7 — Don Calzone & Rüdiger**
-
-- **Don Calzone** — project initiator, feature concepts, requirements, feedback and Windows testing.
-- **Rüdiger (ChatGPT)** — AI-assisted source code modifications, German localization, implementation and documentation.
-- **Bunbob41 and upstream contributors** — original BetterStepsRecorder application and upstream development.
-
 
 Contributions, testing reports and improvements are welcome. Use the original
 project as the upstream reference, keep the original copyright and MIT license,
@@ -361,3 +353,10 @@ has them if they are ever wanted back.
 
 MIT — see [LICENSE](LICENSE). Use it, change it, ship it; keep the copyright
 notice, and it comes with no warranty.
+
+## V8 candidate
+
+Doncalzone and Rüdiger (AI assistance): editable privacy masks, raster-safe export, picture-in-picture, external image layers, movable zoom callouts, rich-text preview and HTML/PDF/Word/LaTeX formatting, native PNG capture, compact PDF layout, and updated German manual. See V8_ENTWICKLUNGSSTAND.md for limits and test results. Windows end-to-end testing pending. Original MIT license unchanged.
+
+### German V8.1 – second feature round
+Doncalzone and Rüdiger (AI assistance): improved automatic German step descriptions using Windows UI Automation, four writing styles, rich-text hyperlinks, paragraph alignment and font sizes, horizontal/vertical internal strip removal with adjustable seams and undo. Original images remain in editable projects; privacy masks must be reviewed before sharing exported documents. Windows acceptance testing is pending. See the updated German manual and V8_ENTWICKLUNGSSTAND.md.

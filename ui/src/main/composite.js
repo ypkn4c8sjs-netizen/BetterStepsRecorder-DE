@@ -234,4 +234,64 @@ async function burnCopies(items, targetDir, opts = {}) {
   return { burned, failed: r.failed || 0 };
 }
 
-module.exports = { markAll, burnCopies, mimeFor, dispose };
+// Mask on a fresh raster before ANY export encoding or embedding.
+async function redactFile(file, masks) {
+  const source = `data:${mimeFor(path.extname(file).slice(1).toLowerCase())};base64,${fs.readFileSync(file).toString('base64')}`;
+  const win = await windowFor();
+  const url = await win.webContents.executeJavaScript(`(${async function(source, masks) {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve; img.onerror = reject; img.src = source;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    for (const mask of masks) {
+      const r = mask.rect;
+      if (!r || ![r.x,r.y,r.w,r.h].every(Number.isFinite) || r.w <= 0 || r.h <= 0)
+        throw new Error('Ungültige Datenschutzmaske');
+      const x = Math.max(0, Math.floor(r.x * canvas.width / 100));
+      const y = Math.max(0, Math.floor(r.y * canvas.height / 100));
+      const w = Math.min(canvas.width, Math.ceil((r.x+r.w)*canvas.width/100))-x;
+      const h = Math.min(canvas.height, Math.ceil((r.y+r.h)*canvas.height/100))-y;
+      if (w <= 0 || h <= 0) throw new Error('Datenschutzmaske außerhalb des Bildes');
+      // Generate opaque synthetic mosaic tiles, not averages of sensitive data.
+      const size = Math.max(8, Math.min(96, Number(mask.strength) || 32));
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+      ctx.fillStyle = '#545b66'; ctx.fillRect(x,y,w,h);
+      if (mask.tool === 'pixelate') {
+        ctx.fillStyle = '#747c88';
+        for(let row=0; row*size<h; row++)
+          for(let col=0; col*size<w; col++)
+            if((row+col)%2===0) ctx.fillRect(x+col*size,y+row*size,size,size);
+      }
+      ctx.restore();
+    }
+    return canvas.toDataURL('image/png');
+  }})(${JSON.stringify(source)},${JSON.stringify(masks)})`);
+  if (!url.startsWith('data:image/png;base64,')) throw new Error('Datenschutzexport fehlgeschlagen');
+  return Buffer.from(url.slice(22), 'base64');
+}
+
+async function flattenLayers(file, layers, sources) {
+  const api=require('../renderer/layers');
+  const win=await windowFor();
+  const dataFor=f=>`data:${mimeFor(path.extname(f).slice(1).toLowerCase())};base64,${fs.readFileSync(f).toString('base64')}`;
+  const source=dataFor(file);
+  const size=await win.webContents.executeJavaScript(`(async()=>{const i=new Image();await new Promise((ok,fail)=>{i.onload=ok;i.onerror=fail;i.src=${JSON.stringify(source)}});return {w:i.naturalWidth,h:i.naturalHeight}})()`);
+  const marks=[];
+  for(const m of layers){
+    const src=m.tool==='image'?m.data:dataFor(sources.get(m.sourceId));
+    if(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(src))throw Error('Ungültige Bildquelle');
+    const rendered=await win.webContents.executeJavaScript(`(${api.renderCrop})(${JSON.stringify(src)},${JSON.stringify(m.sourceRect||null)},[])`);
+    marks.push({...m,rendered});
+  }
+  const svg=annotate.svgAll(marks,size.w,size.h);
+  const url=await win.webContents.executeJavaScript(DRAW(source,svg,0,0,size.w,size.h,'image/png',1));
+  if(!url.startsWith('data:image/png;base64,'))throw Error('Bildebenen konnten nicht exportiert werden');
+  return Buffer.from(url.slice(22),'base64');
+}
+
+module.exports = { flattenLayers, redactFile, markAll, burnCopies, mimeFor, dispose };

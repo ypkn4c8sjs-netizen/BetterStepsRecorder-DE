@@ -53,7 +53,7 @@ console.log('\nand what it says when it will not:');
   check('it says the recording was left alone', /unverändert/.test(why));
   // "Cannot open this recording", with no reason, is the kind of message that
   // makes somebody delete the thing.
-  check('and what to do about it', /Aktualisiere Steps Recorder/.test(why));
+  check('and what to do about it', /Aktualisiere Better Steps Recorder DE/.test(why));
   check('an unreadable version is described rather than printed',
         format.refusal({ v: {} }).includes('eine unbekannte Version'));
 }

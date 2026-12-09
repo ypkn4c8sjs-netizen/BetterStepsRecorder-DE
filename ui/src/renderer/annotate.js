@@ -272,11 +272,39 @@
    * matching the preview and there would be no way to see it here.
    */
   function svgFor(mark, width, height) {
-    const stroke = strokeFor(width, height);
+    const stroke = Number.isFinite(mark.strokeWidth) ? Math.max(1, Math.min(20, mark.strokeWidth)) : strokeFor(width, height);
     const colour = colourValue(mark.colour);
     const p = pixelsOf(mark, width, height);
     const id = escapeXml(mark.id || '');
     const open = `<g data-mark="${id}" class="mark mark-${escapeXml(mark.tool)}">`;
+
+    if (['zoom','pip','image'].includes(mark.tool)) {
+      const r=p.rect;
+      let lines='';
+      if(mark.tool==='zoom' && mark.sourceRect && mark.connector!=='none'){
+        const q=pixelsOf({tool:'box',rect:mark.sourceRect},width,height).rect;
+        const line=(x,y,a,b)=>`<line x1="${x}" y1="${y}" x2="${a}" y2="${b}" stroke="${colour}" stroke-width="${stroke}"/>`;
+        lines=`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="none" stroke="${colour}" stroke-width="${stroke}"/>`;
+        if(mark.connector==='single'||mark.connector==='arrow') {
+          const a={x:q.x+q.w/2,y:q.y+q.h/2}, b={x:r.x+r.w/2,y:r.y+r.h/2};
+          lines+=line(a.x,a.y,b.x,b.y);
+          if(mark.connector==='arrow'){
+            const g=arrowGeometry(b,a,stroke);
+            lines+=`<polygon points="${a.x},${a.y} ${g.barbs[0].x},${g.barbs[0].y} ${g.barbs[1].x},${g.barbs[1].y}" fill="${colour}"/>`;
+          }
+        } else if(mark.connector==='funnel') {
+          lines+=line(q.x+q.w/2,q.y+q.h/2,r.x,r.y)+line(q.x+q.w/2,q.y+q.h/2,r.x,r.y+r.h);
+        } else {
+          lines+=line(q.x,q.y,r.x,r.y)+line(q.x+q.w,q.y+q.h,r.x+r.w,r.y+r.h);
+        }
+      }
+      const data=typeof mark.rendered==='string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(mark.rendered)?mark.rendered:null;
+      const image=data?`<image href="${data}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" preserveAspectRatio="none"/>`:'';
+      return open+lines+image+`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${data?'none':'#aab4c0'}" stroke="${colour}" stroke-width="${stroke}"/></g>`;
+    }
+    if (mark.tool === 'blur' || mark.tool === 'pixelate') {
+      return `${open}<rect x="${p.rect.x}" y="${p.rect.y}" width="${p.rect.w}" height="${p.rect.h}" fill="#394150" stroke="#fff" stroke-dasharray="6 4"/></g>`;
+    }
 
     if (mark.tool === 'highlight') {
       const fill = highlightFill(mark.colour);

@@ -1123,3 +1123,16 @@ body.nothing-open .steps { display: none; }
 .detail-text-row .detail-text { flex: 1; min-width: 0; }
 #dictation-text { width: 100%; box-sizing: border-box; resize: vertical; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; }
 #dictation-status { user-select: text; }
+
+textarea.detail-text { resize: vertical; min-height: 48px; max-height: 360px; white-space: pre-wrap; overflow-y: auto; }
+
+.rich-toolbar {display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}.rich-toolbar button{min-width:28px;padding:3px 6px}.rich-preview{border:1px solid var(--line);padding:6px;margin:6px 0;white-space:pre-wrap}.rt-red{color:#b91c1c}.rt-blue{color:#1d4ed8}.rt-green{color:#166534}.rich-preview ul,.rich-preview ol{margin:4px 0;padding-left:24px}
+
+.rt-size-8{font-size:8pt}.rt-size-9{font-size:9pt}.rt-size-10{font-size:10pt}.rt-size-11{font-size:11pt}.rt-size-12{font-size:12pt}.rt-size-14{font-size:14pt}.rt-size-16{font-size:16pt}.rt-size-18{font-size:18pt}.rt-size-20{font-size:20pt}.rt-size-24{font-size:24pt}.rt-size-28{font-size:28pt}.rt-size-32{font-size:32pt}.rt-size-36{font-size:36pt}.rt-align-left{text-align:left}.rt-align-center{text-align:center}.rt-align-right{text-align:right}.rt-align-justify{text-align:justify}
+
+.selection.strip-cut {background:rgba(220,35,45,.45);border:2px solid #e5484d;}
+.rich-preview {width:100%;}
+
+/* Decorative mascot: only the recording tab, no overlays or colored background. */
+#tab-recording .settings-mascot { display: flex; justify-content: center; align-items: center; margin: 8px 0 0; pointer-events: none; }
+#tab-recording .settings-mascot img { display: block; width: auto; height: 145px; max-width: 100%; object-fit: contain; background: transparent; border: 0; box-shadow: none; }

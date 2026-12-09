@@ -39,6 +39,12 @@ const archive = require('./archive');
 // it does in the library: "Google Chrome", not chrome.exe.
 const appName = require('../renderer/appname');
 
+// Keep the existing settings and project library when changing the display name.
+const previousUserData = path.join(app.getPath('appData'), 'Steps Recorder');
+if (fs.existsSync(previousUserData)) app.setPath('userData', previousUserData);
+app.setName('Better Steps Recorder DE');
+if (process.platform === 'win32') app.setAppUserModelId('com.bunbob41.stepsrecorder');
+
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..', '..');
 
 let win = null;
@@ -141,7 +147,7 @@ function createWindow() {
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     backgroundColor: '#16171b',
-    title: 'Steps Recorder',
+    title: 'Better Steps Recorder DE',
     icon: path.join(__dirname, '..', '..', 'build', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -218,6 +224,9 @@ function wireSidecar() {
 
   sidecar.on('step', (step) => {
     if (!session) return;
+
+    const style=session.extra?.descriptionStyle || (session.purpose==='evidence'?'report':'du');
+    if(['leftClick','rightClick','doubleClick','drag'].includes(step.action)){step.text=require('./step-language').describe(step,style);step.autoDescription=true;}
 
     if (step.replaces) {
       // Undoable now. Re-recording deleted the old picture and could not be
@@ -650,6 +659,7 @@ async function beginRecording(intent = {}) {
 
     // Decided before recording, not at export: it changes how the steps are
     // worded on the way out, and the person starting knows what they are making.
+    session.extra.descriptionStyle = require('./step-language').styles.includes(intent.descriptionStyle)?intent.descriptionStyle:(intent.purpose==='evidence'?'report':'du');
     session.setIntent({
       purpose: intent.purpose || 'sop',
       templatePath: intent.purpose === 'sop'
@@ -705,9 +715,9 @@ async function beginRecording(intent = {}) {
 
   // Our own process, so clicking Stop does not become the last recorded step.
   const started = sidecar.startSession(dir, [process.pid], {
-    imageFormat: settings.values.imageFormat,
+    imageFormat: 'png',
     imageQuality: settings.values.imageQuality,
-    imageScale: settings.values.imageScale,
+    imageScale: 1.0,
     imageFrame: settings.values.imageFrame,
     recordKeyboard: settings.values.recordKeyboard,
     allowPids: scopePids,
@@ -719,7 +729,7 @@ async function beginRecording(intent = {}) {
   });
 
   if (!started) {
-    return { ok: false, error: 'Aufnahme konnte nicht gestartet werden. Versuche es erneut oder starte Steps Recorder neu.' };
+    return { ok: false, error: 'Aufnahme konnte nicht gestartet werden. Versuche es erneut oder starte Better Steps Recorder DE neu.' };
   }
 
   // Only once recording is genuinely under way: shrinking for a start that
@@ -1014,6 +1024,7 @@ ipcMain.handle('step:update', (_e, { id, patch }) => {
 
 ipcMain.handle('step:remove', (_e, { id }) => {
   if (!session) return false;
+  if(session.steps.some(s=>s.id!==id&&(s.marks||[]).some(m=>m.sourceId===id))) return false;
   const removed = session.removeStep(id);
   if (!removed) return false;
   pushUndo({ type: 'restoreSteps', removals: [removed] });
@@ -1028,6 +1039,7 @@ ipcMain.handle('step:remove', (_e, { id }) => {
 ipcMain.handle('step:removeMany', (_e, { ids }) => {
   if (!session || !Array.isArray(ids) || !ids.length) return { ok: false };
 
+  if(session.steps.some(s=>!ids.includes(s.id)&&(s.marks||[]).some(m=>ids.includes(m.sourceId)))) return {ok:false,error:'Ein Schritt wird als Bildquelle verwendet.'};
   const removals = [];
   for (const id of ids) {
     const removed = session.removeStep(id);
@@ -1263,6 +1275,36 @@ ipcMain.handle('step:crop', (_e, { id, dataUrl, rect, image }) => {
 
   const step = session.steps.find((s) => s.id === id);
   if (!step || !step.screenshot) return { ok: false, error: 'Schritt nicht gefunden.' };
+  if(session.steps.some(s=>(s.marks||[]).some(m=>m.sourceId===id))) return {ok:false,error:'Dieser Screenshot wird in einer Bildebene verwendet. Entferne zuerst die zugehörigen Bildebenen.'};
+  const pixelState=()=>({redacted:step.redacted===true,annotated:step.annotated===true,highlights:[...(step.highlights||[])],cropped:step.cropped===true,frame:step.frame||null,markerAt:step.markerAt||null,markerHidden:step.markerHidden===true,marks:step.marks||null,size:step.size||null});
+  const masks=s=>(s.marks||[]).filter(m=>['pixelate','blur'].includes(m.tool));
+  if(rect?.restoreStrip){
+    const backup=step.stripOriginal;if(!backup?.data||!backup.state)return {ok:false,error:'Kein Ausgangsbild vorhanden.'};
+    if(step.redacted||backup.state.redacted||masks(step).length||masks(backup.state).length)return {ok:false,error:'Wiederherstellung mit Datenschutzmasken gesperrt. Nutze Rückgängig oder prüfe die Masken vor einer Wiederherstellung.'};
+    const state=pixelState(),written=rewriteScreenshot(step,backup.data);if(!written.ok)return written;
+    pushUndo({type:'pixels',id:step.id,screenshot:step.screenshot,token:written.token,state});
+    return {ok:true,step:session.updateStep(id,{...backup.state,stripOriginal:backup,editedAt:new Date().toISOString()})};
+  }
+  if(rect?.strip){
+    if(session.steps.some(s=>s.id!==id&&s.screenshot===step.screenshot&&masks(s).length))return {ok:false,error:'Ein anderer Schritt mit demselben Screenshot enthält Datenschutzmasken. Schnitt aus Sicherheitsgründen nicht möglich.'};
+    const strip=require('../renderer/strip'),p=strip.plan(image,rect.strip.axis,rect.strip.start,rect.strip.end,rect.strip.gap);
+    if(!p)return {ok:false,error:'Ungültiger Streifen.'};
+    const original=paths.safeJoin(session.dir,step.screenshot);
+    if(!original)return {ok:false,error:'Ungültiges Bild.'};
+    const oldImage=nativeImage.createFromPath(original).getSize();
+    const newImage=nativeImage.createFromDataURL(dataUrl).getSize();
+    if(oldImage.width!==p.width||oldImage.height!==p.height||newImage.width!==p.outW||newImage.height!==p.outH)return {ok:false,error:'Bildgröße stimmt nicht überein.'};
+    // Keep references and masks correct. A source used in PiP/zoom is already blocked above.
+    if((step.marks||[]).some(m=>['image','pip','zoom'].includes(m.tool)))return {ok:false,error:'Bitte vorhandene Bildebenen zuerst entfernen.'};
+    const pos=require('../renderer/marker').positionFor(step,{show:true});
+    const mapped=strip.point(p,pos);
+    const state=pixelState();
+    const originalBackup=step.stripOriginal||{data:'data:image/png;base64,'+fs.readFileSync(original).toString('base64'),state};
+    const written=rewriteScreenshot(step,dataUrl);if(!written.ok)return written;
+    pushUndo({type:'pixels',id:step.id,screenshot:step.screenshot,token:written.token,state});
+    const updated=session.updateStep(id,{stripOriginal:originalBackup,marks:strip.marks(p,step.marks),markerAt:mapped||undefined,markerHidden:!mapped||state.markerHidden,size:{w:p.outW,h:p.outH},frame:step.frame?{...step.frame,w:p.outW,h:p.outH}:undefined,cropped:true,editedAt:new Date().toISOString()});
+    return {ok:true,step:updated};
+  }
   if (!rect || !image) return { ok: false, error: 'Kein Bereich zum Zuschneiden ausgewählt.' };
   if (!crop.isDeliberate(rect, image)) {
     return { ok: false, error: 'Dieser Bereich ist zu klein zum Zuschneiden.' };
@@ -1495,8 +1537,8 @@ function shotFiles(s) {
  * captured frame has no position and is skipped, exactly as it is in HTML.
  */
 /** Burns the marks into the pictures an export just copied beside itself. */
-async function burnMarksInto(targetDir) {
-  const r = await composite.burnCopies(markableShots(session), targetDir, {
+async function burnMarksInto(targetDir, sourceSession = session) {
+  const r = await composite.burnCopies(markableShots(sourceSession), targetDir, {
     markerOpts: markerOptions(),
     onError: (file, err) => log.warn(`could not mark ${path.basename(file)}: ${err.message}`),
   });
@@ -1545,7 +1587,7 @@ function dataUriFor(file, encoded) {
  */
 function htmlImages(s, { assetDir, assetHref }) {
   const files = shotFiles(s);
-  const prep = screenshots.prepare(files, { transcode: toJpeg });
+  const prep = screenshots.prepare(files, { transcode: file=>toJpeg(file,{maxWidth:2560,quality:92}) });
 
   if (screenshots.canEmbed(prep.after)) {
     return {
@@ -1598,6 +1640,58 @@ function markerOptions() {
 }
 
 async function runExport({ format, title }) {
+  const original = session;
+  let temp = null;
+  try {
+    if (!original) return {ok:false,error:'Keine Aufnahme geöffnet.'};
+    const {isMask:mask,isLayer:layer}=require('../renderer/layers');
+    if (!original.steps.some(s => (s.marks || []).some(m=>mask(m)||layer(m)))) return runExportPrepared({format,title}, original);
+    temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsr-redacted-'));
+    const byFile = new Map();
+    for (const step of original.steps) {
+      const masks = (step.marks || []).filter(mask);
+      if (!masks.length) continue;
+      if (!step.screenshot) throw new Error('Datenschutzmaske ohne Screenshot');
+      const key = path.resolve(original.dir, step.screenshot);
+      byFile.set(key, [...(byFile.get(key)||[]), ...masks]);
+    }
+    const steps = [];
+    for (const step of original.steps) {
+      const copy = {...step, marks:(step.marks||[]).filter(m=>!mask(m)&&!layer(m))};
+      if (step.screenshot) {
+        const source = path.resolve(original.dir, step.screenshot);
+        const masks = byFile.get(source);
+        const name = `shot-${steps.length}${masks ? '.png' : path.extname(source)}`;
+        const dest = path.join(temp,name);
+        if (masks) fs.writeFileSync(dest, await composite.redactFile(source,masks));
+        else if (fs.existsSync(source)) fs.copyFileSync(source,dest);
+        copy.screenshot = name;
+        if (masks) copy.redacted = true;
+      }
+      steps.push(copy);
+    }
+    const sources=new Map(steps.filter(s=>s.screenshot).map(s=>[s.id,path.join(temp,s.screenshot)]));
+    for(let i=0;i<steps.length;i++){
+      const layers=(original.steps[i].marks||[]).filter(layer);
+      if(!layers.length)continue;
+      const step=steps[i], source=sources.get(step.id);
+      if(!source)throw Error('Bildebene ohne Screenshot');
+      const dest=path.join(temp,`layer-${i}.png`);
+      fs.writeFileSync(dest,await composite.flattenLayers(source,layers,sources));
+      const masks=byFile.get(path.resolve(original.dir,original.steps[i].screenshot));
+      if(masks)fs.writeFileSync(dest,await composite.redactFile(dest,masks));
+      step.screenshot=path.basename(dest);
+    }
+    return await runExportPrepared({format,title}, {...original, dir:temp, steps});
+  } catch (err) {
+    log.error(err);
+    return {ok:false,error:'Export abgebrochen: Datenschutzmasken konnten nicht sicher angewendet werden.'};
+  } finally {
+    if(temp) fs.rmSync(temp,{recursive:true,force:true});
+  }
+}
+
+async function runExportPrepared({ format, title }, session) {
   if (!session || !session.steps.length) {
     return { ok: false, error: 'Noch nichts zum Exportieren vorhanden.' };
   }
@@ -1670,7 +1764,7 @@ async function runExport({ format, title }) {
       const imageDir = `${path.basename(out, '.md')}-images`;
       const copied = copyImages(session, path.join(path.dirname(out), imageDir));
       // With the marks, as Word and the web export have always had them.
-      const burned = await burnMarksInto(path.join(path.dirname(out), imageDir));
+      const burned = await burnMarksInto(path.join(path.dirname(out), imageDir), session);
       log.info(`markdown export drew marks into ${burned} images`);
       fs.writeFileSync(out, buildMarkdown(session, {
         title: safeTitle, imageDir, brand, voice: voiceFor(session),
@@ -1808,7 +1902,7 @@ async function runExport({ format, title }) {
       };
 
     } else if (format === 'pdf') {
-      const warning = await exportPdf(safeTitle, out, brand);
+      const warning = await exportPdf(safeTitle, out, brand, session);
       log.info(`exported pdf to ${out}`);
       return { ok: true, file: out, warning };
 
@@ -1878,7 +1972,7 @@ async function runExport({ format, title }) {
       });
 
       const copied = templating.copyImages(session, path.join(path.dirname(out), imageDir));
-      await burnMarksInto(path.join(path.dirname(out), imageDir));
+      await burnMarksInto(path.join(path.dirname(out), imageDir), session);
       fs.writeFileSync(out, text, 'utf8');
       log.info(`template export: ${report.filled.length} hooks filled, `
                + `${report.unknown.length} unrecognised, ${copied} images`);
@@ -1920,7 +2014,7 @@ function voiceFor(s) {
   return s && s.purpose === 'evidence' ? 'past' : 'imperative';
 }
 
-async function exportPdf(title, outFile, brand) {
+async function exportPdf(title, outFile, brand, session) {
   // The printer loads this from a temp directory, so images that cannot be
   // embedded go beside the temp page rather than beside the finished PDF.
   const stem = `bsr-export-${Date.now()}`;
@@ -1931,7 +2025,7 @@ async function exportPdf(title, outFile, brand) {
   });
 
   const html = buildHtml(session, {
-    title, brand, voice: voiceFor(session), imageSrc,
+    title, brand, voice: voiceFor(session), imageSrc, cleanGuide: true,
     markerOpts: markerOptions(), legend: legendFor(session),
   });
   const temp = path.join(tempDir, `${stem}.html`);
@@ -1969,15 +2063,16 @@ ipcMain.handle('step:rerecord', async (_e, { id }) => {
   if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
   if (!session.steps.some((s) => s.id === id)) return { ok: false, error: 'Schritt nicht gefunden.' };
 
+  if(session.steps.some(s=>(s.marks||[]).some(m=>m.sourceId===id))) return {ok:false,error:'Dieser Screenshot dient als Bildquelle. Entferne zuerst die zugehörigen Bildebenen.'};
   const booted = await ensureSidecar();
   if (!booted.ok) return booted;
 
   // The engine needs the session directory and image settings even when we are
   // only replacing one step, since it writes the screenshot itself.
   sidecar.startSession(session.dir, [process.pid], {
-    imageFormat: settings.values.imageFormat,
+    imageFormat: 'png',
     imageQuality: settings.values.imageQuality,
-    imageScale: settings.values.imageScale,
+    imageScale: 1.0,
     imageFrame: settings.values.imageFrame,
     recordKeyboard: settings.values.recordKeyboard,
     // The scope applies here too. Without it, re-recording one step of a
@@ -2059,6 +2154,7 @@ function replacedNotice(what, { kept = {}, lost = {}, markerHidden = false } = {
  * chosen here, in a dialog, so the window cannot name a path on the disk.
  */
 ipcMain.handle('step:replaceImage', async (_e, { id, from } = {}) => {
+  if(session?.steps.some(s=>(s.marks||[]).some(m=>m.sourceId===id))) return {ok:false,error:'Dieser Screenshot dient als Bildquelle. Entferne zuerst die zugehörigen Bildebenen.'};
   if (!session) return { ok: false, error: 'Keine Aufnahme geöffnet.' };
   if (recordingSince) return { ok: false, error: 'Beende zuerst die Aufnahme.' };
   const step = session.steps.find((s) => s.id === id);
@@ -2082,12 +2178,12 @@ ipcMain.handle('step:replaceImage', async (_e, { id, from } = {}) => {
     if (pick.canceled || !pick.filePaths.length) return { ok: false, cancelled: true };
     img = nativeImage.createFromPath(pick.filePaths[0]);
     if (!img || img.isEmpty()) {
-      return { ok: false, error: 'Diese Bilddatei kann Steps Recorder nicht lesen.' };
+      return { ok: false, error: 'Diese Bilddatei kann Better Steps Recorder DE nicht lesen.' };
     }
   }
 
   // Stored in the recording's own format, as a capture would have been.
-  const jpeg = settings.values.imageFormat === 'jpeg';
+  const jpeg = false;
   const data = jpeg ? img.toJPEG(settings.values.imageQuality || 85) : img.toPNG();
   const r = session.replacePicture(id, data, { ext: jpeg ? '.jpg' : '.png', size: img.getSize() });
   if (!r) return { ok: false, error: 'Das neue Bild konnte nicht gespeichert werden.' };
@@ -2102,6 +2198,18 @@ ipcMain.handle('step:replaceImage', async (_e, { id, from } = {}) => {
  * correct even for sessions this process never opened.
  */
 ipcMain.handle('library:list', () => library.list(settings.values.saveRoot));
+ipcMain.handle('library:manage', async (_e, {dir, action} = {}) => {
+  try {
+    const root = settings.values.saveRoot;
+    if (typeof dir !== 'string' || !root || !library.list(root).some(r => r.dir === dir)) throw new Error('Aufnahme nicht gefunden.');
+    if (action === 'reveal') { const error = await shell.openPath(dir); return error ? {ok:false,error} : {ok:true}; }
+    if (action !== 'trash') throw new Error('Unbekannte Aktion.');
+    if (session && path.resolve(session.dir) === path.resolve(dir)) throw new Error('Schließe zuerst die geöffnete Aufnahme.');
+    if (fs.lstatSync(dir).isSymbolicLink() || path.dirname(fs.realpathSync(dir)) !== fs.realpathSync(root)) throw new Error('Ungültiger Speicherort.');
+    await shell.trashItem(dir); return {ok:true};
+  } catch (e) { return {ok:false,error:e.message}; }
+});
+
 
 /**
  * Searches every recording, not the open one.

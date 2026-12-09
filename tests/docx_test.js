@@ -242,6 +242,17 @@ console.log('\nheadings in the Word data:');
   check('and flags nothing as a heading', flat.steps.every((r) => !r.isSection));
 }
 
+// End-to-end rich description with the real shipped Word template.
+{
+  const richSession={...session,steps:[{id:'rich',action:'note',textEdited:true,text:'Normal **Fett** *Kursiv* __Unter__ ~~Alt~~ ==Wichtig== [color:green]Grün[/color]\n- Erster\n- Zweiter'}]};
+  const result=await render(tpl,richSession,{title:'V8 Rich-Text'});
+  const richZip=await JSZip.loadAsync(result.buffer);
+  const x=await richZip.file('word/document.xml').async('string');
+  check('rich description produces actual Word formatting',
+    ['<w:b/>','<w:i/>','<w:u w:val="single"/>','<w:strike/>','<w:highlight w:val="yellow"/>','<w:color w:val="166534"/>','<w:br/>'].every(t=>x.includes(t)));
+  check('no visible rich markup or temporary token survives',!x.includes('BSRRICH')&&!x.includes('**Fett**')&&x.includes('Erster'));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FAILED:', e); process.exit(1); });

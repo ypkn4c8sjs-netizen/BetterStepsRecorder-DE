@@ -62,9 +62,11 @@ function materialize(p,dir,{newIds=false}={}) {
       fs.writeFileSync(dest,bytes,{flag:'wx'});
       files.push(dest); refs.set(old,rel);
     }
+    const ids=new Map(p.data.steps.map(s=>[s.id,newIds?randomUUID():s.id]));
     const steps=p.data.steps.map(step=>{
       const copy={...step};
-      if(newIds) {copy.id=randomUUID(); delete copy.supersedes;}
+      if(newIds) {copy.id=ids.get(step.id); delete copy.supersedes;}
+      if(Array.isArray(copy.marks))copy.marks=copy.marks.map(m=>m.sourceId?{...m,sourceId:ids.get(m.sourceId)||m.sourceId}:m);
       if(copy.screenshot) copy.screenshot=refs.get(copy.screenshot);
       return copy;
     });

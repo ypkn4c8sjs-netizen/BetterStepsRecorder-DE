@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('bsr', {
     ipcRenderer.invoke('step:redact', { id, dataUrl, kind, colour }),
   shotData: (screenshot) => ipcRenderer.invoke('shot:data', { screenshot }),
 
+  libraryManage: (dir, action) => ipcRenderer.invoke('library:manage', {dir, action}),
   listLibrary: () => ipcRenderer.invoke('library:list'),
   openLibrary: (dir) => ipcRenderer.invoke('library:open', { dir }),
   searchLibrary: (query, options) =>

@@ -43,7 +43,7 @@ const IMPERATIVE = [
 function toImperative(step, voice = 'imperative') {
   const text = step.text || step.action || '';
   // Wording the user rewrote is theirs; do not second-guess it.
-  if (step.textEdited || voice === 'past') return text;
+  if (step.textEdited || step.autoDescription || voice === 'past') return text;
 
   for (const [pattern, replacement] of IMPERATIVE) {
     if (pattern.test(text)) return text.replace(pattern, replacement);
@@ -109,6 +109,15 @@ function windowTracker() {
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
+function cleanDescription(step, voice) {
+  let text=toImperative(step,voice);
+  const title=step.window?.title;
+  if(title)for(const suffix of [` in "${title}"`,` in „${title}“`,` im Fenster "${title}"`,` im Fenster „${title}“`]){
+    if(text.endsWith(suffix))text=text.slice(0,-suffix.length);
+  }
+  return text;
+}
+
 function dataUri(file) {
   const ext = path.extname(file).toLowerCase();
   const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
@@ -171,7 +180,7 @@ function legendLines(legend) {
 
 function buildHtml(session, { title, embedImages = true, brand = null,
                              voice = 'imperative', imageSrc = null,
-                             markerOpts = {}, legend = [] }) {
+                             markerOpts = {}, legend = [], cleanGuide = false }) {
   const steps = exportable(session);
   const generated = new Date().toLocaleString('de-DE');
 
@@ -184,7 +193,7 @@ function buildHtml(session, { title, embedImages = true, brand = null,
       // stuck on step 9" means the ninth step of the procedure, and four
       // separate lists would give a document four step 3s.
       return `
-    <li class="section"><h2>${escapeHtml(step.text || '')}</h2></li>`;
+    <li class="section"><h2>${require('../renderer/richtext').inlineHtml(require('../renderer/richtext').parse(step.text || '').flatMap(l=>l.runs))}</h2></li>`;
     }
 
     if (step.action === 'note') {
@@ -193,7 +202,7 @@ function buildHtml(session, { title, embedImages = true, brand = null,
     <li class="step note">
       <div class="step-head">
         <span class="num note-num">&bull;</span>
-        <p class="text">${escapeHtml(step.text || '')}</p>
+        <div class="text">${require('../renderer/richtext').html(step.text || '')}</div>
       </div>
     </li>`;
     }
@@ -232,9 +241,9 @@ function buildHtml(session, { title, embedImages = true, brand = null,
     <li class="step">
       <div class="step-head">
         <span class="num">${i + 1}</span>
-        <p class="text">${escapeHtml(describe(step, voice))}</p>
+        <div class="text">${step.textEdited ? require('../renderer/richtext').html(step.text) : escapeHtml(cleanGuide ? cleanDescription(step,voice) : describe(step, voice))}</div>
       </div>
-      ${context && describe.changed ? `<p class="context">${context}</p>` : ''}
+      ${!cleanGuide && context && describe.changed ? `<p class="context">${context}</p>` : ''}
       ${src ? `<figure class="shot">
         <img src="${src}" alt="Schritt ${i + 1}" loading="lazy" />
         ${marksHtml}
@@ -274,6 +283,7 @@ function buildHtml(session, { title, embedImages = true, brand = null,
   ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
   .step { margin: 0 0 40px; padding: 0 0 32px; border-bottom: 1px solid var(--line); }
   .step:last-child { border-bottom: 0; }
+  .step-head .text {flex:1;min-width:0;}
   .step-head { display: flex; gap: 14px; align-items: flex-start; }
   .num {
     flex: none; width: 30px; height: 30px; border-radius: 50%;
@@ -293,7 +303,13 @@ function buildHtml(session, { title, embedImages = true, brand = null,
   .step:has(+ .section) { border-bottom: 0; }
   .note .num { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
   .note .text { font-style: italic; }
-  .text { margin: 2px 0 0; font-size: 17px; }
+  .text { margin: 2px 0 0; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .text ul,.text ol { list-style: revert; padding-left: 24px; }
+
+.rt-size-8{font-size:8pt}.rt-size-9{font-size:9pt}.rt-size-10{font-size:10pt}.rt-size-11{font-size:11pt}.rt-size-12{font-size:12pt}.rt-size-14{font-size:14pt}.rt-size-16{font-size:16pt}.rt-size-18{font-size:18pt}.rt-size-20{font-size:20pt}.rt-size-24{font-size:24pt}.rt-size-28{font-size:28pt}.rt-size-32{font-size:32pt}.rt-size-36{font-size:36pt}.rt-align-left{text-align:left}.rt-align-center{text-align:center}.rt-align-right{text-align:right}.rt-align-justify{text-align:justify}
+  .rt-red{color:#b91c1c}.rt-blue{color:#1d4ed8}.rt-green{color:#166534}
+  .cover { min-height: 65vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 24px; }
+  .cover .logo { max-height: 110px; max-width: 70%; }
   .context { margin: 6px 0 0 44px; color: var(--muted); font-size: 13px; }
   /* An arrow's tail can be longer than a small screenshot; clip it to the
      picture rather than letting it hang outside. */
@@ -320,7 +336,13 @@ function buildHtml(session, { title, embedImages = true, brand = null,
   footer { color: var(--muted); font-size: 13px; margin-top: 40px; }
   @media print {
     body { padding: 0; background: #fff; color: #000; }
-    .step { break-inside: avoid; page-break-inside: avoid; }
+    .cover { break-after: page; page-break-after: always; }
+    .step { break-inside: avoid; page-break-inside: avoid; margin: 0 0 12px; padding: 0 0 10px; }
+    .section { margin: 18px 0 10px; }
+    .shot { margin-top: 6px; }
+    .text { font-size: 15px; }
+    .legend { margin-bottom: 12px; }
+    footer { margin-top: 12px; }
     /* A heading alone at the foot of a page announces a phase that is not
        there. These guides get printed and put in folders. */
     .section { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
@@ -330,23 +352,21 @@ function buildHtml(session, { title, embedImages = true, brand = null,
 </head>
 <body>
   <div class="wrap">
-    <header class="head">
+    <header class="${cleanGuide ? 'cover' : 'head'}">
       ${logoTag(brand)}
       <div>
         <h1>${escapeHtml(title)}</h1>
         ${brand && brand.name ? `<p class="brand">${escapeHtml(brand.name)}</p>` : ''}
       </div>
     </header>
-    <p class="meta">${countSteps(steps)} Schritt${countSteps(steps) === 1 ? '' : 'e'} · ${escapeHtml(generated)}</p>
+    ${cleanGuide ? '' : `<p class="meta">${countSteps(steps)} Schritt${countSteps(steps) === 1 ? '' : 'e'} · ${escapeHtml(generated)}</p>`}
     ${legend.length ? `<dl class="legend">
       <dt class="legend-title">Bedeutung der Hervorhebungen</dt>
       ${legend.map((h) => `<dd><span class="swatch" style="background:${h.fill}"></span>${
         escapeHtml(h.name)} — ${escapeHtml(h.meaning || 'no meaning set')}</dd>`).join('')}
     </dl>` : ''}
     <ol>${body}</ol>
-    <footer>${brand && brand.footer
-      ? escapeHtml(brand.footer) + ' &middot; '
-      : ''}Aufgezeichnet mit Steps Recorder.</footer>
+    ${cleanGuide ? (brand && brand.footer ? `<footer>${escapeHtml(brand.footer)}</footer>` : '') : `<footer>${brand && brand.footer ? escapeHtml(brand.footer) + ' &middot; ' : ''}Aufgezeichnet mit Better Steps Recorder DE.</footer>`}
   </div>
 </body>
 </html>`;
@@ -380,12 +400,17 @@ function buildMarkdown(session, { title, imageDir, brand = null,
     }
 
     if (step.action === 'note') {
-      lines.push(`> ${step.text || ''}`, '');
+      const rich=require('../renderer/richtext');
+      lines.push(rich.formatted(step.text)?'<blockquote>'+rich.html(step.text)+'</blockquote>':`> ${step.text || ''}`, '');
       return;
     }
 
     const i = n++;
-    lines.push(`${stepRule} ${i + 1}. ${describe(step, voice)}`, '');
+    const description=describe(step,voice);
+    const rich=require('../renderer/richtext');
+    if(step.textEdited&&rich.formatted(step.text)){
+      lines.push(`${stepRule} ${i+1}.`,'',rich.html(step.text),'');
+    }else lines.push(`${stepRule} ${i + 1}. ${description}`, '');
 
     const context = appName.friendly(step.window && step.window.process,
                                      step.window && step.window.product);
