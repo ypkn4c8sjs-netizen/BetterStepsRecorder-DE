@@ -1,0 +1,26 @@
+name: Publish V7 portable preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/release-v7-preview.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48256540812 --repo "$GITHUB_REPOSITORY" --name BetterStepsRecorder-DE-V7-Portable-Windows-x64 --dir payload
+          test -s payload/dist/BetterStepsRecorder_DE_Portable.exe
+          test -s payload/BetterStepsRecorder_DE_Portable_Bedienungsanleitung.pdf
+          (cd payload && zip -j ../BetterStepsRecorder-DE-V7-Portable-Windows-x64.zip dist/BetterStepsRecorder_DE_Portable.exe BetterStepsRecorder_DE_Portable_Bedienungsanleitung.pdf)
+      - name: Publish public prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v7-de-preview --repo "$GITHUB_REPOSITORY" --target 645dc1165346b66e91e52c4ea812f7717c125dc1 --prerelease --title "BetterStepsRecorder DE V7 – Portable (Testversion)" --notes "German portable Windows x64 build. No installation or SDK needed. Build verified; initial launch confirmed by user, full functional testing pending. Unsigned executable; corporate IT approval may be required. Original MIT license and upstream attribution retained. German modifications: Don Calzone and Rüdiger (ChatGPT)." BetterStepsRecorder-DE-V7-Portable-Windows-x64.zip
