@@ -1,0 +1,47 @@
+name: Build Windows portable EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/portable.yml'
+      - 'ui/**'
+      - 'capture/**'
+      - 'scripts/**'
+      - 'templates/**'
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install dependencies
+        working-directory: ui
+        run: npm ci
+      - name: Build portable Windows x64
+        working-directory: ui
+        run: npm run dist:portable
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = Get-Item -LiteralPath 'dist/BetterStepsRecorder_DE_Portable.exe' -ErrorAction Stop
+          if ($exe.Length -lt 100MB) { throw 'Unexpectedly small portable executable' }
+          Get-FileHash -Algorithm SHA256 $exe.FullName | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterStepsRecorder-DE-V7-Portable-Windows-x64
+          path: |
+            dist/BetterStepsRecorder_DE_Portable.exe
+            BetterStepsRecorder_DE_Portable_Bedienungsanleitung.pdf
+          if-no-files-found: error
+          retention-days: 7
