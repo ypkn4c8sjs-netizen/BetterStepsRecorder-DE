@@ -1,0 +1,49 @@
+name: Publish reviewed V8.1 manual
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/publish-manual-v81.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch unchanged EXE and reviewed manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir payload
+          gh release download v8.1-de --pattern BetterStepsRecorder_DE_Portable.exe --dir payload
+          echo '09a8c12b0dcf49be7e7027d464a6304396648b419d5f9b0788a02f6e786c3b29  payload/BetterStepsRecorder_DE_Portable.exe' | sha256sum -c -
+          gh run download 48527081202 --name V81-manual-review --dir reviewed
+          echo 'd5dee91ed9862ea79773d0fea9136e19c6d5f05ca23a037eaa77e26f936016e7  reviewed/BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf' | sha256sum -c -
+          cp reviewed/BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf payload/
+          gh release download v8.1-de --pattern BetterStepsRecorder-DE-V8.1-Quellcode.zip
+          (cd payload && zip -j ../BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip BetterStepsRecorder_DE_Portable.exe BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf)
+          python - <<'PY'
+          import zipfile,hashlib
+          from pathlib import Path
+          p=Path('BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip')
+          with zipfile.ZipFile(p) as z:
+              assert set(z.namelist())=={'BetterStepsRecorder_DE_Portable.exe','BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf'} and len(z.namelist())==2
+              assert not any(i.flag_bits&1 for i in z.infolist())
+              assert z.testzip() is None
+              for n in z.namelist(): assert z.read(n)==(Path('payload')/n).read_bytes()
+          PY
+          (cd payload && sha256sum *.exe *.pdf) > SHA256SUMS.txt
+          sha256sum BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip BetterStepsRecorder-DE-V8.1-Quellcode.zip >> SHA256SUMS.txt
+      - name: Replace release documentation and ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v8.1-de --clobber payload/BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip SHA256SUMS.txt
+          gh release view v8.1-de --json assets,url
+          mkdir verified
+          gh release download v8.1-de --pattern SHA256SUMS.txt --pattern BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip --pattern BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf --dir verified
+          cmp SHA256SUMS.txt verified/SHA256SUMS.txt
+          cmp payload/BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf verified/BetterStepsRecorder_DE_V8_1_Bedienungsanleitung.pdf
+          cmp BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip verified/BetterStepsRecorder-DE-V8.1-Portable-Windows-x64.zip
+          cat SHA256SUMS.txt
