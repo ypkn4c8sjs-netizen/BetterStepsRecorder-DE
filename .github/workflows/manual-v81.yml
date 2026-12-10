@@ -1,0 +1,28 @@
+name: Render V8.1 manual for review
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/manual-v81.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install playwright pillow pymupdf reportlab
+          python -m playwright install --with-deps chromium
+      - run: |
+          mkdir -p tmp/manualshots
+          python docs/v8/render-manual.py
+          python docs/v8/build-manual.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V81-manual-review
+          path: tmp/manualshots/
+          if-no-files-found: error
