@@ -26,3 +26,5 @@ jobs:
           name: V81-manual-review
           path: tmp/manualshots/
           if-no-files-found: error
+
+# Re-render after fixture correction.
